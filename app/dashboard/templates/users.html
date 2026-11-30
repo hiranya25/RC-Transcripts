@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Dashboard users</h1></div>
+
+<article>
+  <header><strong>Add a user</strong></header>
+  <form method="post" action="{{ url_for('main.users_create') }}" class="row-filters">
+    {{ m.csrf() }}
+    <label>Email
+      <input type="email" name="email" required autocomplete="off">
+    </label>
+    <label>Temporary password <small class="muted">(min. 12 characters)</small>
+      <input type="password" name="password" required minlength="12" autocomplete="new-password">
+    </label>
+    <label>Role
+      <select name="role">
+        <option value="viewer">Viewer — can see everything, change nothing</option>
+        <option value="admin">Admin — two-factor required</option>
+      </select>
+    </label>
+    <div class="filter-actions"><button type="submit">Add user</button></div>
+  </form>
+  <small class="muted">Give the temporary password to the person directly (not by email or chat). They can change it under “My account”.</small>
+</article>
+
+<article>
+  <div class="overflow-auto">
+  <table class="users-table">
+    <thead>
+      <tr><th>User</th><th>Role</th><th>Two-factor</th><th>Last sign-in</th><th>State</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+    {% for u in rows %}
+      {% set me = (u.id == current_user.id) %}
+      {% set locked = u.locked_until and u.locked_until > now %}
+      <tr class="{% if not u.active %}row-muted{% endif %}">
+        <td>{{ u.email }}{% if me %} <span class="tag">you</span>{% endif %}<br><small class="muted">added {{ u.created_at|local('%d %b %Y') }}</small></td>
+        <td>
+          {% if me %}{{ u.role }}{% else %}
+          <form method="post" action="{{ url_for('main.users_role', user_id=u.id) }}" class="inline-select">
+            {{ m.csrf() }}
+            <select name="role" data-autosubmit aria-label="Role for {{ u.email }}">
+              {% for r in roles %}<option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+            </select>
+            <noscript><button type="submit" class="small">Save</button></noscript>
+          </form>
+          {% endif %}
+        </td>
+        <td>
+          {% if u.has_totp %}<span class="tag tag-ok">on</span>
+          {% elif u.role == 'admin' %}<span class="tag tag-warn">set up at next sign-in</span>
+          {% else %}<span class="tag">off</span>{% endif %}
+        </td>
+        <td><small>{{ u.last_login|local_short if u.last_login else 'never' }}</small>{% if u.failed_logins %}<br><small class="warn-text">{{ u.failed_logins }} failed attempt(s)</small>{% endif %}</td>
+        <td>
+          {% if not u.active %}<span class="tag">deactivated</span>
+          {% elif locked %}<span class="tag tag-bad" title="until {{ u.locked_until|local }}">locked</span>
+          {% else %}<span class="tag tag-ok">active</span>{% endif %}
+        </td>
+        <td class="actions">
+          {% if locked %}
+          <form method="post" action="{{ url_for('main.users_unlock', user_id=u.id) }}" class="inline">{{ m.csrf() }}<button type="submit" class="small outline">Unlock</button></form>
+          {% endif %}
+          {% if u.has_totp %}
+          <form method="post" action="{{ url_for('main.users_reset_2fa', user_id=u.id) }}" class="inline"
+                data-confirm="Reset two-factor for {{ u.email }}? They will scan a new QR code at the next sign-in.">
+            {{ m.csrf() }}<button type="submit" class="small outline">Reset 2FA</button>
+          </form>
+          {% endif %}
+          {% if not me %}
+          <form method="post" action="{{ url_for('main.users_toggle_active', user_id=u.id) }}" class="inline"
+                {% if u.active %}data-confirm="Deactivate {{ u.email }}? They will be signed out and cannot sign in."{% endif %}>
+            {{ m.csrf() }}<button type="submit" class="small outline {% if u.active %}danger{% endif %}">{{ 'Deactivate' if u.active else 'Activate' }}</button>
+          </form>
+          <details class="inline-details">
+            <summary class="small-link">Set password</summary>
+            <form method="post" action="{{ url_for('main.users_password', user_id=u.id) }}" class="inline-apply">
+              {{ m.csrf() }}
+              <input type="password" name="password" minlength="12" required placeholder="new temporary password" autocomplete="new-password" aria-label="New password for {{ u.email }}">
+              <button type="submit" class="small">Save</button>
+            </form>
+          </details>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</article>
+{% endblock %}

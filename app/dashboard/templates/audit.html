@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Audit log</h1></div>
+
+<form method="get" action="{{ url_for('main.audit_log') }}" class="filter-form row-filters">
+  <label>Action
+    <select name="action">
+      <option value="">Any</option>
+      {% for a in actions %}<option value="{{ a }}" {% if f.action == a %}selected{% endif %}>{{ a|replace('_', ' ') }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>User
+    <select name="user">
+      <option value="">Anyone</option>
+      {% for uid, email in users|dictsort(by='value') %}<option value="{{ uid }}" {% if f.user == uid|string %}selected{% endif %}>{{ email }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Target
+    <input type="text" name="target" value="{{ f.target or '' }}" placeholder="call:123, rule, user:2">
+  </label>
+  <div class="filter-actions">
+    <button type="submit">Filter</button>
+    <a href="{{ url_for('main.audit_log') }}" role="button" class="secondary outline">Clear</a>
+  </div>
+</form>
+
+{{ m.pagination(page, 'main.audit_log', filter_args) }}
+<div class="overflow-auto">
+<table class="striped compact">
+  <thead><tr><th>When</th><th>User</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+  <tbody>
+  {% for a in page.items %}
+    <tr>
+      <td class="nowrap"><small>{{ a.at|local('%d %b %Y, %H:%M:%S') }}</small></td>
+      <td><small>{{ users.get(a.user_id, 'system' if a.user_id is none else 'deleted user') }}</small></td>
+      <td>{{ a.action|replace('_', ' ') }}</td>
+      <td>
+        {% if a.target and a.target.startswith('call:') and a.target[5:].isdigit() %}
+          <a href="{{ url_for('main.call_detail', call_id=a.target[5:]|int) }}">{{ a.target }}</a>
+        {% else %}<span class="mono"><small>{{ a.target or '—' }}</small></span>{% endif %}
+      </td>
+      <td><small class="mono">{% if a.details %}{% for k, v in a.details|dictsort %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</small></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">No entries.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{{ m.pagination(page, 'main.audit_log', filter_args) }}
+{% endblock %}

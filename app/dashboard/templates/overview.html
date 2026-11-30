@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Overview</h1>
+  <div class="head-meta">
+    {{ m.health_badge(d.health.overall if d.health else None) }}
+    <span title="{{ d.last_poll|local }}">Last poll: <strong>{{ d.last_poll|ago }}</strong></span>
+    <span title="{{ d.worker_heartbeat|local }}">Worker heartbeat: <strong>{{ d.worker_heartbeat|ago }}</strong></span>
+  </div>
+</div>
+
+<section class="stats">
+  <article class="stat">
+    <span class="stat-label">Calls today</span>
+    <span class="stat-value">{{ d.today_total|number }}</span>
+    <span class="stat-sub">{{ d.today.synced|number }} synced · {{ d.today.not_selected|number }} not selected</span>
+  </article>
+  <article class="stat">
+    <span class="stat-label">Calls, last 7 days</span>
+    <span class="stat-value">{{ d.week_total|number }}</span>
+    <span class="stat-sub">{{ d.week.synced|number }} synced to Zoho</span>
+  </article>
+  <article class="stat">
+    <span class="stat-label">Minutes transcribed</span>
+    <span class="stat-value">{{ d.minutes_today|number }}</span>
+    <span class="stat-sub">today · {{ d.minutes_week|number }} in 7 days</span>
+  </article>
+  <article class="stat">
+    <span class="stat-label">Waiting in queue</span>
+    <span class="stat-value">{{ (d.queue.selected + d.queue.downloaded + d.queue.transcribed)|number }}</span>
+    <span class="stat-sub">{{ d.queue.selected }} to download · {{ d.queue.downloaded }} to transcribe · {{ d.queue.transcribed }} to sync</span>
+  </article>
+  <article class="stat {% if d.queue.failed %}stat-bad{% endif %}">
+    <span class="stat-label">Failed, retrying</span>
+    <span class="stat-value">{{ d.queue.failed|number }}</span>
+    <span class="stat-sub">
+      {% for step, n in d.failed_by_step|dictsort %}{{ n }} {{ step|step_label }}{% if not loop.last %} · {% endif %}{% else %}nothing failing{% endfor %}
+    </span>
+  </article>
+  <article class="stat">
+    <span class="stat-label">Oldest pending call</span>
+    <span class="stat-value compact">{% if d.oldest_pending %}{{ d.oldest_pending.start_time|ago }}{% else %}—{% endif %}</span>
+    <span class="stat-sub">{% if d.oldest_pending %}<a href="{{ url_for('main.call_detail', call_id=d.oldest_pending.id) }}">{{ d.oldest_pending.start_time|local_short }} · {{ d.oldest_pending.status|status_label }}</a>{% else %}queue is empty{% endif %}</span>
+  </article>
+</section>
+
+<div class="grid two">
+  <article>
+    <header><strong>Calls by status</strong> <span class="muted">(by call start time)</span></header>
+    <table class="compact">
+      <thead><tr><th>Status</th><th class="num">Today</th><th class="num">Last 7 days</th></tr></thead>
+      <tbody>
+      {% for status in ['synced', 'transcribed', 'downloaded', 'selected', 'failed', 'expired', 'not_selected', 'skipped', 'discovered'] %}
+        <tr>
+          <td><a href="{{ url_for('main.calls', status=status, date_from=d.week_start_date) }}">{{ m.status_badge(status) }}</a></td>
+          <td class="num">{{ d.today[status]|number }}</td>
+          <td class="num">{{ d.week[status]|number }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr><th>Total</th><th class="num">{{ d.today_total|number }}</th><th class="num">{{ d.week_total|number }}</th></tr></tfoot>
+    </table>
+  </article>
+
+  <article>
+    <header><strong>Recent problems</strong></header>
+    {% if d.recent_failures %}
+    <table class="compact">
+      <thead><tr><th>Call</th><th>Status</th><th>Problem</th></tr></thead>
+      <tbody>
+      {% for c in d.recent_failures %}
+        <tr>
+          <td><a href="{{ url_for('main.call_detail', call_id=c.id) }}">{{ c.start_time|local_short }}</a><br><small class="muted">{{ c.customer_number|masked }}</small></td>
+          <td>{{ m.status_badge(c.status) }}{% if c.failed_step %}<br><small class="muted">at {{ c.failed_step|step_label }} · attempt {{ c.attempt_count }}</small>{% endif %}</td>
+          <td><small>{{ c.last_error or '—' }}</small></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p><a href="{{ url_for('main.calls', status='failed') }}">All failed calls →</a></p>
+    {% else %}
+    <p class="muted">No failed or expired calls. 🎉</p>
+    {% endif %}
+    {% if d.last_poll_failed %}
+    <p class="muted"><small>Last failed poll: {{ d.last_poll_failed.started_at|local }} — {{ d.last_poll_failed.error or 'no details' }}</small></p>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}

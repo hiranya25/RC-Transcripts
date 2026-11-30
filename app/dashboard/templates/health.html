@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Health{% endblock %}
+{% block content %}
+{% set data = snapshot.data if snapshot and snapshot.data else {} %}
+{% set metrics = data.get('metrics', {}) %}
+<div class="page-head">
+  <h1>Health</h1>
+  <div class="head-meta">
+    {{ m.health_badge(snapshot.overall if snapshot else None) }}
+    <span class="muted">{% if snapshot %}checked {{ snapshot.checked_at|ago }} ({{ snapshot.checked_at|local }}){% else %}no health check has run yet — the poller writes one every 5 minutes{% endif %}</span>
+  </div>
+</div>
+
+<div class="grid two">
+  <article>
+    <header><strong>Checks</strong></header>
+    {% if data.get('checks') %}
+    <table class="compact">
+      <tbody>
+      {% for c in data['checks'] %}
+        <tr><td>{{ c.label or c.name }}</td><td>{{ m.check_badge(c.status) }}</td><td><small>{{ c.detail or '' }}</small></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">No checks recorded.</p>
+    {% endif %}
+  </article>
+
+  <article>
+    <header><strong>Server</strong></header>
+    <dl class="kv">
+      <dt>Last poll</dt><dd>{{ rc_poll|ago }} <small class="muted">{{ rc_poll|local }}</small></dd>
+      <dt>Worker heartbeat</dt><dd>{{ heartbeat|ago }} <small class="muted">{{ heartbeat|local }}</small></dd>
+      <dt>Free disk</dt>
+      <dd>{% if metrics.get('disk_free_gb') is not none %}{{ metrics.disk_free_gb|round(1) }} GB{% if metrics.get('disk_total_gb') %} of {{ metrics.disk_total_gb|round(0)|int }} GB{% endif %}
+          <small class="muted">(warning below {{ settings.min_free_disk_gb }} GB)</small>{% else %}—{% endif %}</dd>
+      <dt>CPU load (1/5/15 min)</dt>
+      <dd>{% if metrics.get('load_avg') %}{{ metrics.load_avg|map('round', 2)|join(' / ') }}{% if metrics.get('cpu_count') %} <small class="muted">on {{ metrics.cpu_count }} cores</small>{% endif %}{% else %}—{% endif %}</dd>
+      <dt>Transcription speed (24 h)</dt>
+      <dd>{% if metrics.get('transcription_speed') %}{{ metrics.transcription_speed|round(2) }}× real time <small class="muted">(audio minutes per wall-clock minute)</small>{% else %}—{% endif %}</dd>
+      <dt>Whisper model</dt><dd>{{ metrics.get('whisper_model') or '—' }}</dd>
+    </dl>
+  </article>
+</div>
+
+<div class="grid two">
+  <article>
+    <header><strong>Queue now</strong></header>
+    <table class="compact">
+      <tbody>
+      {% for s in pending_statuses %}
+        <tr><td><a href="{{ url_for('main.calls', status=s) }}">{{ m.status_badge(s) }}</a></td><td class="num">{{ queue[s]|number }}</td></tr>
+      {% endfor %}
+      {% for step, n in failed_by_step|dictsort %}
+        <tr><td class="indent"><small>failed at {{ step|step_label }}</small></td><td class="num"><small>{{ n }}</small></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p><small>Oldest pending: {% if oldest %}<a href="{{ url_for('main.call_detail', call_id=oldest.id) }}">{{ oldest.start_time|local }}</a> ({{ oldest.start_time|ago }}){% else %}none{% endif %}</small></p>
+  </article>
+
+  <article>
+    <header><strong>Configuration</strong> <span class="muted">— values are never shown</span></header>
+    <table class="compact">
+      <thead><tr><th>.env key</th><th>Needed by</th><th>State</th></tr></thead>
+      <tbody>
+      {% for key, component, configured in secrets %}
+        <tr>
+          <td class="mono"><small>{{ key }}</small></td>
+          <td><small>{{ component }}</small></td>
+          <td>{% if configured %}<span class="tag tag-ok">configured</span>{% else %}<span class="tag {% if component in settings.components %}tag-bad{% endif %}">missing</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p><small class="muted">The dashboard only needs the general and database keys. RingCentral, Zoho and first-admin keys are read by the background jobs and scripts.</small></p>
+  </article>
+</div>
+
+<article>
+  <header><strong>Jobs</strong></header>
+  <table class="compact">
+    <thead><tr><th>Job</th><th>Last success</th><th>Last failure</th></tr></thead>
+    <tbody>
+    {% for job, j in jobs|dictsort %}
+      <tr>
+        <td>{{ job }}</td>
+        <td>{% if j.ok %}{{ j.ok.finished_at|ago }} <small class="muted">· {{ j.ok.items_processed }} items</small>{% else %}—{% endif %}</td>
+        <td>{% if j.failed %}{{ j.failed.started_at|ago }} <small class="muted">· {{ j.failed.error or '' }}</small>{% else %}—{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="3" class="muted">No job runs recorded yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</article>
+
+<article>
+  <header><strong>Recent runs</strong></header>
+  <div class="overflow-auto">
+  <table class="compact striped">
+    <thead><tr><th>Job</th><th>Started</th><th class="num">Took</th><th>Result</th><th class="num">Items</th><th>Error</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      <tr>
+        <td>{{ r.job }}</td>
+        <td class="nowrap"><small>{{ r.started_at|local('%d %b, %H:%M:%S') }}</small></td>
+        <td class="num"><small>{% if r.finished_at %}{{ ((r.finished_at - r.started_at).total_seconds())|duration }}{% else %}running{% endif %}</small></td>
+        <td>{% if r.ok %}<span class="tag tag-ok">ok</span>{% elif r.ok is none %}<span class="tag">running</span>{% else %}<span class="tag tag-bad">failed</span>{% endif %}</td>
+        <td class="num">{{ r.items_processed }}</td>
+        <td><small>{{ r.error or '' }}</small></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">No runs yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</article>
+{% endblock %}

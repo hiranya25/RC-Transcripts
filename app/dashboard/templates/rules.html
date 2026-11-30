@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Selection rules{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Selection rules</h1>
+</div>
+<p class="muted">Only calls that match an active rule are downloaded and transcribed. New rules apply to calls found from now on;
+use <em>Apply to past calls</em> to also queue older calls (up to {{ retention_days }} days, while RingCentral still has the recording).</p>
+
+<div class="grid two">
+  <article>
+    <header><strong>Add a person</strong> <span class="muted">— every call this person is on</span></header>
+    <form method="post" action="{{ url_for('main.rules_add') }}">
+      {{ m.csrf() }}
+      <input type="hidden" name="type" value="agent">
+      <label>Person (RingCentral extension)
+        <select name="extension_id" required>
+          <option value="">Choose…</option>
+          {% for e in extensions %}
+          <option value="{{ e.extension_id }}" {% if e.status and e.status != 'Enabled' %}disabled{% endif %}>
+            {{ e.name }}{% if e.extension_number %} · ext. {{ e.extension_number }}{% endif %}{% if e.status and e.status != 'Enabled' %} ({{ e.status|lower }}){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+        {% if not extensions %}<small>No extensions cached yet — they are loaded from RingCentral by the daily catch-up job.</small>{% endif %}
+      </label>
+      <div class="grid">
+        <label>Direction
+          <select name="direction">
+            <option value="both">Inbound and outbound</option>
+            <option value="inbound">Inbound only</option>
+            <option value="outbound">Outbound only</option>
+          </select>
+        </label>
+        <label>Label <small class="muted">(optional)</small>
+          <input type="text" name="label" maxlength="200" placeholder="defaults to the name">
+        </label>
+      </div>
+      <button type="submit">Add person rule</button>
+    </form>
+  </article>
+
+  <article>
+    <header><strong>Add a customer number</strong> <span class="muted">— every call with this number</span></header>
+    <form method="post" action="{{ url_for('main.rules_add') }}">
+      {{ m.csrf() }}
+      <input type="hidden" name="type" value="number">
+      <label>Phone number
+        <input type="tel" name="number" required placeholder="+91 90000 12345 or 09000012345">
+        <small>Saved in normalized form (+91…). 10-digit numbers are treated as Indian.</small>
+      </label>
+      <div class="grid">
+        <label>Direction
+          <select name="direction">
+            <option value="both">Inbound and outbound</option>
+            <option value="inbound">Inbound only</option>
+            <option value="outbound">Outbound only</option>
+          </select>
+        </label>
+        <label>Label <small class="muted">(optional)</small>
+          <input type="text" name="label" maxlength="200" placeholder="e.g. Customer name">
+        </label>
+      </div>
+      <button type="submit">Add number rule</button>
+    </form>
+  </article>
+</div>
+
+<article>
+  <header><strong>Rules</strong> <span class="muted">({{ rules|length }})</span></header>
+  {% if rules %}
+  <div class="overflow-auto">
+  <table class="rules-table">
+    <thead>
+      <tr>
+        <th>#</th><th>Who / number</th><th>Direction</th><th>State</th>
+        <th class="num">Selected (30 d)</th><th>Last match</th><th>Apply to past calls</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in rules %}
+      {% set u = usage[r.id] %}
+      {% set ext = ext_by_id.get(r.value) if r.type == 'agent' else None %}
+      <tr class="{% if not r.active %}row-muted{% endif %}">
+        <td>{{ r.id }}</td>
+        <td>
+          {% if r.type == 'agent' %}
+            <span class="tag">Person</span> {{ r.label or (ext.name if ext else r.value) }}
+            {% if ext and ext.extension_number %}<small class="muted">ext. {{ ext.extension_number }}</small>{% endif %}
+            {% if not ext %}<br><small class="warn-text">Extension no longer in RingCentral</small>
+            {% elif ext.status and ext.status != 'Enabled' %}<br><small class="warn-text">Extension is {{ ext.status|lower }}</small>{% endif %}
+          {% else %}
+            <span class="tag">Number</span> <span class="mono">{{ r.value|phone_full }}</span>
+            {% if r.label %}<br><small>{{ r.label }}</small>{% endif %}
+          {% endif %}
+          <br><small class="muted">added {{ r.created_at|local('%d %b %Y') }}{% if r.created_by %} by {{ users.get(r.created_by, 'deleted user') }}{% endif %}</small>
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('main.rules_direction', rule_id=r.id) }}" class="inline-select">
+            {{ m.csrf() }}
+            <select name="direction" aria-label="Direction for rule {{ r.id }}" data-autosubmit>
+              <option value="both" {% if r.direction == 'both' %}selected{% endif %}>Both</option>
+              <option value="inbound" {% if r.direction == 'inbound' %}selected{% endif %}>Inbound</option>
+              <option value="outbound" {% if r.direction == 'outbound' %}selected{% endif %}>Outbound</option>
+            </select>
+            <noscript><button type="submit" class="small">Save</button></noscript>
+          </form>
+        </td>
+        <td>{% if r.active %}<span class="tag tag-ok">Active</span>{% else %}<span class="tag">Paused</span>{% endif %}</td>
+        <td class="num">{{ u.count_30d }}</td>
+        <td>{% if u.last_match %}{{ u.last_match|local_short }}{% else %}<span class="muted">never</span>{% endif %}</td>
+        <td>
+          <form method="post" action="{{ url_for('main.rules_apply', rule_id=r.id) }}" class="inline-apply"
+                data-confirm="Queue matching not-selected calls from the chosen number of days for transcription?">
+            {{ m.csrf() }}
+            <input type="number" name="days" value="7" min="1" max="{{ retention_days }}" aria-label="Days" {% if not r.active %}disabled{% endif %}>
+            <span class="muted">days</span>
+            <button type="submit" class="small secondary" {% if not r.active %}disabled title="Resume the rule first"{% endif %}>Apply</button>
+          </form>
+        </td>
+        <td class="actions">
+          <form method="post" action="{{ url_for('main.rules_toggle', rule_id=r.id) }}" class="inline">
+            {{ m.csrf() }}<button type="submit" class="small outline">{{ 'Pause' if r.active else 'Resume' }}</button>
+          </form>
+          <form method="post" action="{{ url_for('main.rules_delete', rule_id=r.id) }}" class="inline"
+                data-confirm="Delete rule #{{ r.id }}? Calls it already selected are not affected.">
+            {{ m.csrf() }}<button type="submit" class="small outline danger">Delete</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">No rules yet. Until you add one, calls are listed but not transcribed (you can still pick single calls on the Calls page).</p>
+  {% endif %}
+</article>
+{% endblock %}

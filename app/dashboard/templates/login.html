@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<article class="auth-card">
+  <header>
+    <h1>Call Transcripts</h1>
+    <p class="eyebrow">Sign in to your account</p>
+  </header>
+  <p class="info-strip">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1 14-4-4 1.4-1.4L11 13.2l4.6-4.6L17 10l-6 6Z"/></svg>
+    Secure access for dashboard users
+  </p>
+  <form method="post" action="{{ url_for('auth.login') }}" autocomplete="on">
+    {{ m.csrf() }}
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <label>Email
+      <input type="email" name="email" value="{{ email or '' }}" required autofocus autocomplete="username">
+    </label>
+    <label>Password
+      <input type="password" name="password" required autocomplete="current-password">
+    </label>
+    <button type="submit" class="cta">Sign in →</button>
+  </form>
+</article>
+{% endblock %}

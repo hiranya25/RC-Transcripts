@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Notifications</h1>
+  <div class="head-meta">
+    <form method="post" action="{{ url_for('api.notifications_read_all') }}" class="inline">
+      {{ m.csrf() }}
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <button type="submit" class="secondary outline" {% if not unread_notifications %}disabled{% endif %}>Mark all read</button>
+    </form>
+  </div>
+</div>
+
+<form method="get" action="{{ url_for('main.notifications') }}" class="filter-form row-filters">
+  <label>Level
+    <select name="level">
+      <option value="">Any</option>
+      {% for lv in ['error', 'warning', 'info'] %}<option value="{{ lv }}" {% if f.level == lv %}selected{% endif %}>{{ lv|capitalize }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>State
+    <select name="state">
+      <option value="">Any</option>
+      <option value="unread" {% if f.state == 'unread' %}selected{% endif %}>Unread</option>
+      <option value="open" {% if f.state == 'open' %}selected{% endif %}>Open (not resolved)</option>
+      <option value="resolved" {% if f.state == 'resolved' %}selected{% endif %}>Resolved</option>
+    </select>
+  </label>
+  <label>Kind
+    <select name="kind">
+      <option value="">Any</option>
+      {% for k in kinds %}<option value="{{ k }}" {% if f.kind == k %}selected{% endif %}>{{ k|replace('_', ' ') }}</option>{% endfor %}
+    </select>
+  </label>
+  <div class="filter-actions">
+    <button type="submit">Filter</button>
+    <a href="{{ url_for('main.notifications') }}" role="button" class="secondary outline">Clear</a>
+  </div>
+</form>
+
+{{ m.pagination(page, 'main.notifications', filter_args) }}
+<div class="overflow-auto">
+<table class="striped">
+  <thead>
+    <tr><th>Level</th><th>Message</th><th class="num">Count</th><th>First seen</th><th>Last seen</th><th>State</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for n in page.items %}
+    <tr class="{% if n.read_at is none and n.resolved_at is none %}row-unread{% endif %}">
+      <td>{{ m.level_badge(n.level) }}</td>
+      <td>
+        {{ n.message }}
+        <br><small class="muted">{{ n.kind|replace('_', ' ') }}{% if n.call_id %} · <a href="{{ url_for('main.call_detail', call_id=n.call_id) }}">view call</a>{% endif %}</small>
+      </td>
+      <td class="num">{{ n.count }}</td>
+      <td class="nowrap"><small>{{ n.first_seen|local_short }}</small></td>
+      <td class="nowrap"><small>{{ n.last_seen|local_short }}</small></td>
+      <td>
+        {% if n.resolved_at %}<span class="tag tag-ok" title="{{ n.resolved_at|local }}">Resolved</span>
+        {% elif n.read_at %}<span class="tag">Read</span>
+        {% else %}<span class="tag tag-warn">Unread</span>{% endif %}
+      </td>
+      <td>
+        {% if n.read_at is none %}
+        <form method="post" action="{{ url_for('api.notification_read', notification_id=n.id) }}" class="inline">
+          {{ m.csrf() }}
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button type="submit" class="small outline">Mark read</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="muted">No notifications match.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{{ m.pagination(page, 'main.notifications', filter_args) }}
+{% endblock %}

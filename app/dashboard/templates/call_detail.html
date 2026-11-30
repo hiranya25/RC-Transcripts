@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Call {{ call.id }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('main.calls') }}">← Calls</a></p>
+<div class="page-head">
+  <h1>{{ call.direction or 'Call' }} call · <span class="mono">{{ call.customer_number|phone_full }}</span></h1>
+  <div class="head-meta">
+    {{ m.status_badge(call.status) }}
+    {% if current_user.is_admin %}
+      {% if call.status == 'not_selected' %}
+      <form method="post" action="{{ url_for('main.call_transcribe', call_id=call.id) }}" class="inline">
+        {{ m.csrf() }}<button type="submit">Transcribe this call</button>
+      </form>
+      {% endif %}
+      {% if retryable %}
+      <form method="post" action="{{ url_for('main.call_retry', call_id=call.id) }}" class="inline">
+        {{ m.csrf() }}<button type="submit" class="secondary">Retry now</button>
+      </form>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{% if call.status == 'failed' %}
+<div class="flash flash-error">
+  Failed at <strong>{{ call.failed_step|step_label }}</strong> (attempt {{ call.attempt_count }}): {{ call.last_error or 'no details' }}.
+  Next automatic retry {{ call.next_attempt_at|local }}.
+</div>
+{% elif call.status == 'expired' %}
+<div class="flash flash-error">The recording no longer exists in RingCentral, so this call cannot be transcribed. {{ call.last_error or '' }}</div>
+{% endif %}
+
+<div class="grid two">
+  <article>
+    <header><strong>Call</strong></header>
+    <dl class="kv">
+      <dt>Started</dt><dd>{{ call.start_time|local }}</dd>
+      <dt>Duration</dt><dd>{{ call.duration_sec|duration }}</dd>
+      <dt>Direction</dt><dd>{{ call.direction or '—' }}</dd>
+      <dt>Customer</dt><dd class="mono">{{ call.customer_number|phone_full }}</dd>
+      <dt>From</dt><dd class="mono">{{ call.from_number or '—' }}</dd>
+      <dt>To</dt><dd class="mono">{{ call.to_number or '—' }}</dd>
+      <dt>Agent</dt><dd>{{ call.agent_name or '—' }}{% if call.agent_email %} <small class="muted">{{ call.agent_email }}</small>{% endif %}{% if agent_ext and agent_ext.extension_number %} <small class="muted">ext. {{ agent_ext.extension_number }}</small>{% endif %}</dd>
+      <dt>RingCentral call id</dt><dd class="mono">{{ call.rc_call_id }}</dd>
+      <dt>Session id</dt><dd class="mono">{{ call.rc_session_id or '—' }}</dd>
+      <dt>Recording id</dt><dd class="mono">{{ call.recording_id or '—' }}</dd>
+    </dl>
+  </article>
+
+  <article>
+    <header><strong>Processing</strong></header>
+    <dl class="kv">
+      <dt>Status</dt><dd>{{ m.status_badge(call.status) }}</dd>
+      <dt>Why selected</dt><dd>{{ why }}</dd>
+      {% if call.failed_step %}<dt>Failed step</dt><dd>{{ call.failed_step|step_label }}</dd>{% endif %}
+      <dt>Attempts (current step)</dt><dd>{{ call.attempt_count }}</dd>
+      <dt>Last error</dt><dd>{{ call.last_error or '—' }}</dd>
+      <dt>Next attempt</dt><dd>{% if call.status in ('selected', 'downloaded', 'transcribed', 'failed') %}{{ call.next_attempt_at|local }}{% else %}—{% endif %}</dd>
+      {% if call.locked_by %}<dt>Being processed by</dt><dd>{{ call.locked_by }} since {{ call.locked_at|local }}</dd>{% endif %}
+      <dt>Language</dt><dd>{{ call.language or '—' }}</dd>
+      <dt>Transcription time</dt><dd>{% if call.transcribe_seconds is not none %}{{ call.transcribe_seconds|float|round(1) }} s{% else %}—{% endif %}</dd>
+      <dt>Transcript length</dt><dd>{% if call.transcript_chars is not none %}{{ call.transcript_chars|number }} characters{% else %}—{% endif %}</dd>
+      <dt>Zoho</dt>
+      <dd>
+        {{ m.zoho_cell(call) }}
+        {% if call.zoho_call_id %}
+          {% if zoho_url %}<a href="{{ zoho_url }}" target="_blank" rel="noopener noreferrer">Open Call record ↗</a>{% else %}<span class="mono">Call {{ call.zoho_call_id }}</span>{% endif %}
+        {% endif %}
+        {% if call.zoho_parent_id %}
+          <br>{% if zoho_parent_url %}<a href="{{ zoho_parent_url }}" target="_blank" rel="noopener noreferrer">Open {{ call.zoho_module[:-1] }} ↗</a>{% else %}<small class="muted">{{ call.zoho_module }} {{ call.zoho_parent_id }}</small>{% endif %}
+        {% endif %}
+      </dd>
+    </dl>
+  </article>
+</div>
+
+<article>
+  <header><strong>History</strong></header>
+  {% set history = [] %}
+  {% for e in events %}{% set _ = history.append({'at': e.at, 'kind': 'event', 'e': e}) %}{% endfor %}
+  {% for a in audits %}{% set _ = history.append({'at': a.at, 'kind': 'audit', 'a': a}) %}{% endfor %}
+  {% if history %}
+  <div class="overflow-auto">
+  <table class="compact">
+    <thead><tr><th>When</th><th>What</th><th>By</th></tr></thead>
+    <tbody>
+    {% for h in history|sort(attribute='at') %}
+      <tr>
+        <td class="nowrap">{{ h.at|local('%d %b %Y, %H:%M:%S') }}</td>
+        {% if h.kind == 'event' %}
+          <td>
+            {% if h.e.from_status != h.e.to_status %}{{ m.status_badge(h.e.from_status) if h.e.from_status else '' }} → {{ m.status_badge(h.e.to_status) }}{% endif %}
+            {% if h.e.step %}<small class="muted">{{ h.e.step|step_label }}</small>{% endif %}
+            {% if h.e.message %}<div><small>{{ h.e.message }}</small></div>{% endif %}
+          </td>
+          <td><small>{% if h.e.actor and h.e.actor.startswith('user:') %}{{ users.get(h.e.actor[5:]|int, h.e.actor) }}{% else %}system{% endif %}</small></td>
+        {% else %}
+          <td><small>Dashboard action: <strong>{{ h.a.action|replace('_', ' ') }}</strong></small></td>
+          <td><small>{{ users.get(h.a.user_id, '—') }}</small></td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">No history recorded yet.</p>
+  {% endif %}
+</article>
+
+{% if notes %}
+<article>
+  <header><strong>Notifications for this call</strong></header>
+  <ul class="plain">
+  {% for n in notes %}
+    <li>{{ m.level_badge(n.level) }} {{ n.message }} <small class="muted">· ×{{ n.count }} · last {{ n.last_seen|local }}{% if n.resolved_at %} · resolved{% endif %}</small></li>
+  {% endfor %}
+  </ul>
+</article>
+{% endif %}
+
+{% if settings.dashboard_show_transcripts %}
+<article>
+  <header><strong>Transcript</strong></header>
+  {% if transcript %}
+  <pre class="transcript">{{ transcript }}</pre>
+  {% else %}
+  <p class="muted">No local transcript file for this call (not transcribed yet, or already removed after {{ settings.transcript_local_retention_days }} days — the copy in Zoho is kept).</p>
+  {% endif %}
+</article>
+{% endif %}
+
+{% if current_user.is_admin and call.raw_data %}
+<details class="raw">
+  <summary>Original RingCentral record (admin only)</summary>
+  <pre>{{ call.raw_data|tojson(indent=2) }}</pre>
+</details>
+{% endif %}
+{% endblock %}

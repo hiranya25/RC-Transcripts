@@ -1,0 +1,41 @@
+{% macro csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}
+
+{% macro status_badge(status) -%}
+<span class="status status-{{ status }}">{{ status|status_label }}</span>
+{%- endmacro %}
+
+{% macro level_badge(level) -%}
+<span class="lvl lvl-{{ level }}">{{ level }}</span>
+{%- endmacro %}
+
+{% macro health_badge(overall) -%}
+{% set labels = {'green': 'Healthy', 'amber': 'Needs attention', 'red': 'Problem'} %}
+<span class="health health-{{ overall or 'unknown' }}">{{ labels.get(overall, 'No data') }}</span>
+{%- endmacro %}
+
+{% macro check_badge(status) -%}
+{% set labels = {'ok': 'OK', 'warn': 'Warning', 'fail': 'Failing', 'unknown': 'Unknown'} %}
+<span class="check check-{{ status or 'unknown' }}">{{ labels.get(status, status or 'Unknown') }}</span>
+{%- endmacro %}
+
+{% macro pagination(page, endpoint, args) -%}
+<nav class="pager" aria-label="Pages">
+  <span class="muted">Showing {{ page.first_index }}–{{ page.last_index }} of {{ page.total|number }}</span>
+  {% if page.pages > 1 %}
+  <span class="pager-links">
+    {% if page.has_prev %}<a href="{{ url_for(endpoint, page=page.page - 1, **args) }}">← Previous</a>{% else %}<span class="muted">← Previous</span>{% endif %}
+    <span>Page {{ page.page }} of {{ page.pages }}</span>
+    {% if page.has_next %}<a href="{{ url_for(endpoint, page=page.page + 1, **args) }}">Next →</a>{% else %}<span class="muted">Next →</span>{% endif %}
+  </span>
+  {% endif %}
+</nav>
+{%- endmacro %}
+
+{% macro zoho_cell(call) -%}
+{% if call.zoho_module == 'Contacts' %}<span class="tag tag-ok">Contact</span>
+{% elif call.zoho_module == 'Leads' %}<span class="tag tag-ok">Lead</span>
+{% elif call.zoho_module == 'Unmatched' %}<span class="tag tag-warn">Unmatched</span>
+{% else %}<span class="muted">—</span>{% endif %}
+{%- endmacro %}

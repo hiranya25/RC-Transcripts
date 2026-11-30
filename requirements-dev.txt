@@ -1,0 +1,5 @@
+# Test / development dependencies (pinned). Install with:  pip install -r requirements-dev.txt
+-r requirements.txt
+pytest==9.2.0
+responses==0.26.3
+freezegun==1.5.5

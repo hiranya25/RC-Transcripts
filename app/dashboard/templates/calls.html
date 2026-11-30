@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Calls{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Calls</h1>
+</div>
+
+<details class="filters" {% if filters.active %}open{% endif %}>
+  <summary>Filters{% if filters.active %} <span class="tag">{{ filter_args|length }} active</span>{% endif %}</summary>
+  <form method="get" action="{{ url_for('main.calls') }}" class="filter-form">
+    <div class="filter-grid">
+      <label>From (IST)
+        <input type="date" name="date_from" value="{{ filters.date_from or '' }}">
+      </label>
+      <label>To (IST)
+        <input type="date" name="date_to" value="{{ filters.date_to or '' }}">
+      </label>
+      <label>Status
+        <select name="status">
+          <option value="">Any</option>
+          {% for key, label in STATUS_LABELS.items() %}
+          <option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Agent
+        <select name="agent">
+          <option value="">Anyone</option>
+          {% for e in extensions %}
+          <option value="{{ e.extension_id }}" {% if filters.agent == e.extension_id %}selected{% endif %}>{{ e.name }}{% if e.extension_number %} (ext. {{ e.extension_number }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Direction
+        <select name="direction">
+          <option value="">Both</option>
+          <option value="Inbound" {% if filters.direction == 'Inbound' %}selected{% endif %}>Inbound</option>
+          <option value="Outbound" {% if filters.direction == 'Outbound' %}selected{% endif %}>Outbound</option>
+        </select>
+      </label>
+      <label>Selected
+        <select name="selected">
+          <option value="">All calls</option>
+          <option value="yes" {% if filters.selected == 'yes' %}selected{% endif %}>Selected for transcription</option>
+          <option value="no" {% if filters.selected == 'no' %}selected{% endif %}>Not selected</option>
+        </select>
+      </label>
+      <label>Zoho match
+        <select name="matched">
+          <option value="">Any</option>
+          <option value="matched" {% if filters.matched == 'matched' %}selected{% endif %}>Matched (Contact/Lead)</option>
+          <option value="unmatched" {% if filters.matched == 'unmatched' %}selected{% endif %}>Unmatched</option>
+          <option value="pending" {% if filters.matched == 'pending' %}selected{% endif %}>Not synced yet</option>
+        </select>
+      </label>
+      <label>Phone number
+        <input type="search" name="q" value="{{ filters.q }}" placeholder="e.g. 90000 12345" inputmode="tel">
+      </label>
+    </div>
+    <div class="filter-actions">
+      <button type="submit">Apply filters</button>
+      <a href="{{ url_for('main.calls') }}" role="button" class="secondary outline">Clear</a>
+    </div>
+  </form>
+</details>
+
+{% set can_pick = current_user.is_admin %}
+<form method="post" action="{{ url_for('main.calls_transcribe_bulk') }}" id="bulk-form">
+  {{ m.csrf() }}
+  <input type="hidden" name="next" value="{{ request.full_path }}">
+  <div class="table-toolbar">
+    {{ m.pagination(page, 'main.calls', filter_args) }}
+    {% if can_pick %}
+    <button type="submit" class="secondary" id="bulk-btn" disabled data-label="Transcribe ticked calls">Transcribe ticked calls</button>
+    {% endif %}
+  </div>
+  <div class="overflow-auto">
+  <table class="striped calls-table">
+    <thead>
+      <tr>
+        {% if can_pick %}<th class="check-col"><input type="checkbox" id="check-all" aria-label="Tick all not-selected calls on this page"></th>{% endif %}
+        <th>Time</th>
+        <th>Direction</th>
+        <th>Customer</th>
+        <th>Agent</th>
+        <th class="num">Duration</th>
+        <th>Status</th>
+        <th>Selected by</th>
+        <th>Zoho</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for c in page.items %}
+      <tr>
+        {% if can_pick %}
+        <td class="check-col">
+          {% if c.status == 'not_selected' %}<input type="checkbox" name="call_ids" value="{{ c.id }}" class="row-check" aria-label="Tick call {{ c.id }}">{% endif %}
+        </td>
+        {% endif %}
+        <td><a href="{{ url_for('main.call_detail', call_id=c.id) }}">{{ c.start_time|local_short }}</a></td>
+        <td>{{ '↙ In' if c.direction == 'Inbound' else '↗ Out' }}</td>
+        <td class="mono">{{ c.customer_number|masked }}</td>
+        <td>{{ c.agent_name or '—' }}</td>
+        <td class="num">{{ c.duration_sec|duration }}</td>
+        <td>{{ m.status_badge(c.status) }}{% if c.status == 'failed' %}<br><small class="muted">{{ c.failed_step|step_label }} · #{{ c.attempt_count }}</small>{% endif %}</td>
+        <td><small>{% if c.selected_by %}{{ 'Manual' if c.selected_by.startswith('manual') else ('Person rule' if ':agent:' in c.selected_by else 'Number rule') }}{% else %}<span class="muted">—</span>{% endif %}</small></td>
+        <td>{{ m.zoho_cell(c) }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="muted">No calls match these filters.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</form>
+{{ m.pagination(page, 'main.calls', filter_args) }}
+{% endblock %}

@@ -1,0 +1,31 @@
+# --- Secrets (CLAUDE.md §5.1) — never commit ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+venv/
+.venv/
+
+# --- Runtime data (never commit call audio, transcripts or logs) ---
+storage/audio/*
+storage/transcripts/*
+!storage/audio/.gitkeep
+!storage/transcripts/.gitkeep
+storage/*.db
+*.sqlite3
+logs/*
+!logs/.gitkeep
+models/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
