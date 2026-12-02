@@ -19,7 +19,7 @@ item, see the end.
 | `.env`, `.env.*` (except `.env.example`) in `.gitignore` from the first commit | `.gitignore`; `test_gitignore_protects_env`, `test_env_not_tracked_by_git` | OK |
 | `.env` permissions `600`, owned by the cPanel user | `scripts/check_env.py` warns when wider; `deploy/install_units.sh` fixes the mode and owner | OK (manual) |
 | systemd loads secrets with `EnvironmentFile=`, never `Environment=KEY=value` | `deploy/*.service`; `tests/test_deploy.py::test_services_load_secrets_only_from_env_file` | OK |
-| cPanel app loads `.env` through `config.py`; nothing in cPanel's env-var UI | `passenger_wsgi.py` → `create_app()` → `load_settings`; README step 4 | OK (manual) |
+| cPanel app loads `.env` through `config.py`; nothing in cPanel's env-var UI | `passenger_wsgi.py` → `create_app()` → `load_settings`; [DEPLOY.md](../DEPLOY.md) step 7 | OK (manual) |
 | Secrets never logged, printed, displayed or returned | `Secret` wrapper prints `***`; `RedactingFormatter` removes every configured secret value, bearer / JWT / Zoho tokens and DB passwords (tracebacks included); the Health page shows *configured / missing* only; tests in `test_config.py`, `test_services.py`, `test_ringcentral.py`, `test_zoho.py`, `test_routes.py::test_health_never_shows_secret_values`, `test_deploy.py::test_logs_redact_in_files` | OK |
 | Only short-lived access tokens (encrypted), password hashes and TOTP secrets (encrypted) in the DB; long-lived credentials never | `oauth_tokens` holds Fernet-encrypted access tokens only. The RingCentral refresh token is discarded; the Zoho refresh token stays in `.env`. TOTP secrets are Fernet-encrypted; passwords are Argon2 hashes. `test_token_cached_encrypted_and_reused` | OK |
 | Tests never use a real `.env` | Settings are built from explicit mappings with generated values (`tests/conftest.py::fake_env`) | OK |
@@ -29,7 +29,7 @@ item, see the end.
 
 | Requirement | Where | Status |
 |---|---|---|
-| HTTPS only; Secure, HttpOnly, SameSite=Lax cookies | `create_app` cookie flags (Secure except `ENV=demo`); HSTS header outside demo; HTTPS itself via AutoSSL + *Force HTTPS Redirect* (README step 11); `test_session_cookie_flags_in_production` | OK / OK (manual) |
+| HTTPS only; Secure, HttpOnly, SameSite=Lax cookies | `create_app` cookie flags (Secure except `ENV=demo`); HSTS header outside demo; HTTPS itself via AutoSSL + *Force HTTPS Redirect* ([DEPLOY.md](../DEPLOY.md) step 5.3); `test_session_cookie_flags_in_production` | OK / OK (manual) |
 | Idle timeout `SESSION_IDLE_MINUTES` | `_idle_timeout`; background bell polling does not count as activity; `test_idle_timeout` | OK |
 | Argon2 hashing; lock for 15 min after 5 failures | `app/users.py`; failed 2FA codes count too; the same generic message for unknown emails, with equal hashing work; `test_lockout_after_five_failures` | OK |
 | TOTP required for admins, optional for viewers | Login forces enrollment or a code for admins; admin pages also require a two-factor session; `test_admin_first_login_enrolls_totp`, `test_promoted_viewer_without_2fa_cannot_use_admin_pages` | OK |
@@ -49,7 +49,7 @@ item, see the end.
 | Logs: no transcript text, no tokens, masked numbers; daily rotation, 30 days | Transcript text is never passed to a logger (only metrics); the Zoho staging log replaces `Description` with a character count; numbers masked by the formatter; `deploy/calltx.logrotate` (daily, `rotate 30`) + `WatchedFileHandler` | OK |
 | Audio deleted after sync; local transcripts deleted after 30 days | `cleanup_call` after every sync; `daily_cleanup` (keeps transcripts not yet in Zoho); `test_daily_cleanup` | OK |
 | Parameterized SQL only | SQLAlchemy everywhere; the only text SQL is constant with bound parameters (advisory locks, `SELECT 1`). The one string-built query, Zoho COQL (not SQL), accepts only `[A-Za-z0-9._:@+-]` values; `test_coql_query_and_empty` | OK |
-| RingCentral scopes: ReadCallLog, ReadCallRecording, ReadAccounts only | The client uses only call-log, extension and recording-content endpoints; README step 9 | OK (manual) |
+| RingCentral scopes: ReadCallLog, ReadCallRecording, ReadAccounts only | The client uses only call-log, extension and recording-content endpoints; [DEPLOY.md](../DEPLOY.md) step 11 | OK (manual) |
 | Tokens sent only to the right hosts | RingCentral bearer only to `https://*.ringcentral.com`; Zoho token only to the `ZOHO_API_BASE` host; tests cover both | OK |
 | Files private to the service user | systemd `UMask=0077` (audio, transcripts, logs `0600`); the installer creates folders `0700` | OK (manual) |
 | Explicit timeouts on every external request | `app/http.py` (connect 10 s / read 120 s; downloads 600 s; uploads 300 s) | OK |
@@ -67,7 +67,7 @@ item, see the end.
    cPHulk / ModSecurity on the server.
 3. **HTTPS is enforced by cPanel, not the app.** The app sends Secure cookies
    and HSTS, but the plain-HTTP redirect relies on *Force HTTPS Redirect*.
-   Verify it once after setup (README step 11).
+   Verify it once after setup ([DEPLOY.md](../DEPLOY.md) steps 5.3 and 18).
 4. **Call data at rest:** transcripts and audio are plain files on the server
    (mode `0600`, short-lived). The database holds customer numbers and the
    audit log. Protect server backups and **back up `.env` separately**:
@@ -88,5 +88,5 @@ item, see the end.
    update.
 8. **Not yet exercised against the live services:** RingCentral and Zoho
    behaviour is verified against their documentation and mocked responses. Run
-   the staging and single-call checks in README step 11 before enabling the
+   the staging and single-call checks in [DEPLOY.md](../DEPLOY.md) step 15 before enabling the
    timers.
