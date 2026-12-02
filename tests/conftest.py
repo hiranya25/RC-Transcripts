@@ -13,7 +13,6 @@ import secrets
 from pathlib import Path
 from typing import Any, Iterator
 
-import pyotp
 import pytest
 from cryptography.fernet import Fernet
 from flask import Flask
@@ -132,26 +131,18 @@ def csrf_token(client: FlaskClient, path: str = "/login") -> str:
 
 
 def create_user(
-    db: Session, settings: Settings, email: str, role: str = "viewer", *, totp: bool = False, password: str = PASSWORD
-) -> tuple[int, str | None]:
-    """Create a dashboard user; returns (id, totp_secret or None)."""
+    db: Session, settings: Settings, email: str, role: str = "viewer", *, password: str = PASSWORD
+) -> tuple[int, None]:
+    """Create a dashboard user; returns (id, None)."""
     row = user_svc.create_user(db, email, password, role)
-    secret = None
-    if totp:
-        secret = user_svc.new_totp_secret()
-        user_svc.set_totp_secret(settings, row, secret)
     db.commit()
-    return row.id, secret
+    return row.id, None
 
 
-def login(client: FlaskClient, email: str, password: str = PASSWORD, totp_secret: str | None = None) -> Any:
-    """Sign in (with the TOTP step when a secret is given)."""
+def login(client: FlaskClient, email: str, password: str = PASSWORD) -> Any:
+    """Sign in with email and password."""
     token = csrf_token(client, "/login")
-    response = client.post("/login", data={"csrf_token": token, "email": email, "password": password})
-    if totp_secret is not None and response.status_code == 302 and "/login/2fa" in response.headers.get("Location", ""):
-        token = csrf_token(client, "/login/2fa")
-        response = client.post("/login/2fa", data={"csrf_token": token, "code": pyotp.TOTP(totp_secret).now()})
-    return response
+    return client.post("/login", data={"csrf_token": token, "email": email, "password": password})
 
 
 def post(client: FlaskClient, path: str, data: dict[str, Any] | None = None, token_page: str = "/account") -> Any:
@@ -163,8 +154,8 @@ def post(client: FlaskClient, path: str, data: dict[str, Any] | None = None, tok
 
 @pytest.fixture
 def admin(db: Session, settings: Settings) -> dict[str, Any]:
-    uid, secret = create_user(db, settings, "admin@example.com", "admin", totp=True)
-    return {"id": uid, "email": "admin@example.com", "secret": secret}
+    uid, _ = create_user(db, settings, "admin@example.com", "admin")
+    return {"id": uid, "email": "admin@example.com"}
 
 
 @pytest.fixture
@@ -176,7 +167,7 @@ def viewer(db: Session, settings: Settings) -> dict[str, Any]:
 @pytest.fixture
 def admin_client(app: Flask, admin: dict[str, Any]) -> FlaskClient:
     c = _https_client(app)
-    r = login(c, admin["email"], totp_secret=admin["secret"])
+    r = login(c, admin["email"])
     assert r.status_code == 302 and r.headers["Location"].endswith("/"), r.headers.get("Location")
     return c
 

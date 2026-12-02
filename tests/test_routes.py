@@ -41,7 +41,6 @@ ADMIN_POSTS = [
     "/users",
     "/users/{user}/role",
     "/users/{user}/toggle-active",
-    "/users/{user}/reset-2fa",
     "/users/{user}/unlock",
     "/users/{user}/password",
 ]

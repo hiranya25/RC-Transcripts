@@ -258,7 +258,6 @@ class DashboardUser(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     role: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'viewer'"), default="viewer")
-    totp_secret_encrypted: Mapped[str | None] = mapped_column(Text)
     failed_logins: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"), default=0)
     locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime)
     last_login: Mapped[datetime | None] = mapped_column(UTCDateTime)
@@ -269,9 +268,6 @@ class DashboardUser(Base):
     def is_admin(self) -> bool:
         return self.role == "admin"
 
-    @property
-    def has_totp(self) -> bool:
-        return bool(self.totp_secret_encrypted)
 
 
 class AuditLog(Base):

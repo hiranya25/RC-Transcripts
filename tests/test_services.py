@@ -7,7 +7,6 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-import pyotp
 import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import select
@@ -212,20 +211,6 @@ def test_lockout_logic(db: Session) -> None:
     assert not user_svc.is_locked(row, NOW + timedelta(minutes=15, seconds=1))
     user_svc.register_success(row, NOW)
     assert row.locked_until is None and row.last_login == NOW
-
-
-def test_totp(settings: Settings, db: Session) -> None:
-    secret = user_svc.new_totp_secret()
-    code = pyotp.TOTP(secret).now()
-    assert user_svc.verify_totp_code(secret, code)
-    assert user_svc.verify_totp_code(secret, code[:3] + " " + code[3:])
-    assert not user_svc.verify_totp_code(secret, "12345")
-    assert not user_svc.verify_totp_code(secret, "")
-    row = user_svc.create_user(db, "t@example.com", "Pw-" + secrets.token_urlsafe(12))
-    user_svc.set_totp_secret(settings, row, secret)
-    assert secret not in row.totp_secret_encrypted
-    assert user_svc.get_totp_secret(settings, row) == secret
-    assert "otpauth://totp/" in user_svc.provisioning_uri(secret, row.email)
 
 
 # ---------------------------------------------------------------------------

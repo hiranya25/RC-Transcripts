@@ -3,7 +3,7 @@
 Usage:
     python scripts/create_admin.py
 
-The admin sets up two-factor (TOTP) at first sign-in. Afterwards, remove the
+The admin signs in with this email and password. Afterwards, remove the
 INITIAL_ADMIN_PASSWORD line from .env.
 """
 
@@ -47,7 +47,7 @@ def main() -> int:
         session.close()
 
     print(f"✓ Admin {row.email} created.")
-    print("  At first sign-in you will be asked to scan a QR code with an authenticator app.")
+    print("  Sign in to the dashboard with this email and password.")
     print("  NOW remove the INITIAL_ADMIN_PASSWORD line from .env.")
     return 0
 

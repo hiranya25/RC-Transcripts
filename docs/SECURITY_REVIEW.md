@@ -21,7 +21,7 @@ item, see the end.
 | systemd loads secrets with `EnvironmentFile=`, never `Environment=KEY=value` | `deploy/*.service`; `tests/test_deploy.py::test_services_load_secrets_only_from_env_file` | OK |
 | cPanel app loads `.env` through `config.py`; nothing in cPanel's env-var UI | `passenger_wsgi.py` → `create_app()` → `load_settings`; [DEPLOY.md](../DEPLOY.md) step 7 | OK (manual) |
 | Secrets never logged, printed, displayed or returned | `Secret` wrapper prints `***`; `RedactingFormatter` removes every configured secret value, bearer / JWT / Zoho tokens and DB passwords (tracebacks included); the Health page shows *configured / missing* only; tests in `test_config.py`, `test_services.py`, `test_ringcentral.py`, `test_zoho.py`, `test_routes.py::test_health_never_shows_secret_values`, `test_deploy.py::test_logs_redact_in_files` | OK |
-| Only short-lived access tokens (encrypted), password hashes and TOTP secrets (encrypted) in the DB; long-lived credentials never | `oauth_tokens` holds Fernet-encrypted access tokens only. The RingCentral refresh token is discarded; the Zoho refresh token stays in `.env`. TOTP secrets are Fernet-encrypted; passwords are Argon2 hashes. `test_token_cached_encrypted_and_reused` | OK |
+| Only short-lived access tokens (encrypted) and password hashes in the DB; long-lived credentials never | `oauth_tokens` holds Fernet-encrypted access tokens only. The RingCentral refresh token is discarded; the Zoho refresh token stays in `.env`. Passwords are Argon2 hashes. `test_token_cached_encrypted_and_reused` | OK |
 | Tests never use a real `.env` | Settings are built from explicit mappings with generated values (`tests/conftest.py::fake_env`) | OK |
 | Secrets never in URLs | RingCentral sign-in uses Basic auth + form body; the Zoho refresh uses a **form body** (Zoho's docs show query parameters; deliberately not followed); `test_token_refresh_uses_form_body_not_url` | OK |
 
@@ -31,8 +31,8 @@ item, see the end.
 |---|---|---|
 | HTTPS only; Secure, HttpOnly, SameSite=Lax cookies | `create_app` cookie flags (Secure except `ENV=demo`); HSTS header outside demo; HTTPS itself via AutoSSL + *Force HTTPS Redirect* ([DEPLOY.md](../DEPLOY.md) step 5.3); `test_session_cookie_flags_in_production` | OK / OK (manual) |
 | Idle timeout `SESSION_IDLE_MINUTES` | `_idle_timeout`; background bell polling does not count as activity; `test_idle_timeout` | OK |
-| Argon2 hashing; lock for 15 min after 5 failures | `app/users.py`; failed 2FA codes count too; the same generic message for unknown emails, with equal hashing work; `test_lockout_after_five_failures` | OK |
-| TOTP required for admins, optional for viewers | Login forces enrollment or a code for admins; admin pages also require a two-factor session; `test_admin_first_login_enrolls_totp`, `test_promoted_viewer_without_2fa_cannot_use_admin_pages` | OK |
+| Argon2 hashing; lock for 15 min after 5 failures | `app/users.py`; the same generic message for unknown emails, with equal hashing work; `test_lockout_after_five_failures`, `test_admin_lockout_still_applies` | OK |
+| ~~TOTP required for admins~~: **removed by decision on 2026-12-03**; sign-in is email + password | No second factor (see risk 1). Roles are re-checked on every request; `test_admin_signs_in_with_password_only`, `test_no_two_factor_pages`, `test_role_change_applies_on_next_request`. Migration `0002` dropped the stored TOTP secrets | Risk (accepted) |
 | CSRF on all POST forms and JSON POSTs | Flask-WTF `CSRFProtect` app-wide; JSON uses the `X-CSRFToken` header; `test_csrf_required`, `test_json_post_needs_csrf_header` | OK |
 | Optional IP allowlist | `DASHBOARD_ALLOWED_IPS` (IPs or CIDR); `TestIpAllowlist` | OK |
 | Roles enforced on every route | `@login_required` / `@admin_required`; `test_routes.py` checks every page and every admin POST for 403 | OK |
@@ -56,10 +56,17 @@ item, see the end.
 
 ## 4. Residual risks and recommendations
 
-1. **TOTP codes can be replayed** within their ~90-second window (the current
-   code ±1 step). Exploiting this needs the password and a fresh code, and
-   lockout still applies. *Optional hardening:* store the last accepted time
-   step per user (small migration).
+1. **No second factor (accepted on 2026-12-03).** A stolen or guessed admin
+   password is enough to change rules and users, retry calls and read call
+   data. What still protects the accounts:
+   - Argon2 hashes and 12+ character passwords
+   - a 15-minute lockout after 5 failures
+   - HTTPS-only cookies and the idle timeout
+   - the optional IP allowlist
+
+   *Recommendations:* set `DASHBOARD_ALLOWED_IPS` to office/VPN addresses (the
+   strongest single control now), keep admins few and their passwords long and
+   unique, and review the **Audit log** for unexpected sign-ins.
 2. **Login throttling is per account, not per IP.** Someone guessing one common
    password across many emails is not slowed down. With few accounts the
    exposure is small. *Recommendation:* set `DASHBOARD_ALLOWED_IPS` to office
@@ -71,8 +78,7 @@ item, see the end.
 4. **Call data at rest:** transcripts and audio are plain files on the server
    (mode `0600`, short-lived). The database holds customer numbers and the
    audit log. Protect server backups and **back up `.env` separately**:
-   whoever has `.env` and a database dump can decrypt cached tokens and TOTP
-   secrets.
+   whoever has `.env` and a database dump can decrypt the cached API tokens.
 5. **By design, some full data is visible:**
    - Zoho `Description` carries a transcript excerpt.
    - Admins can view the raw RingCentral record (full phone numbers) on the
@@ -80,9 +86,8 @@ item, see the end.
    - With `DASHBOARD_SHOW_TRANSCRIPTS=true`, every dashboard user can read
      transcripts. It is off by default, and `check_env.py` warns when it is on
      in production.
-6. **Rotating `TOKEN_ENCRYPTION_KEY`** invalidates cached tokens (they renew by
-   themselves) and every TOTP secret: admins must enroll again. Plan it
-   with a second admin available to reset two-factor sign-in.
+6. **Rotating `TOKEN_ENCRYPTION_KEY`** only invalidates cached API tokens,
+   which renew by themselves.
 7. **Dependencies are pinned** (`requirements.txt`). *Recommendation:* run
    `pip install pip-audit && pip-audit -r requirements.txt` monthly and
    update.

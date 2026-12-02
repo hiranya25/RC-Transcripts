@@ -17,7 +17,7 @@
     <label>Role
       <select name="role">
         <option value="viewer">Viewer — can see everything, change nothing</option>
-        <option value="admin">Admin — two-factor required</option>
+        <option value="admin">Admin — can change rules, users and retry calls</option>
       </select>
     </label>
     <div class="filter-actions"><button type="submit">Add user</button></div>
@@ -29,7 +29,7 @@
   <div class="overflow-auto">
   <table class="users-table">
     <thead>
-      <tr><th>User</th><th>Role</th><th>Two-factor</th><th>Last sign-in</th><th>State</th><th>Actions</th></tr>
+      <tr><th>User</th><th>Role</th><th>Last sign-in</th><th>State</th><th>Actions</th></tr>
     </thead>
     <tbody>
     {% for u in rows %}
@@ -48,11 +48,6 @@
           </form>
           {% endif %}
         </td>
-        <td>
-          {% if u.has_totp %}<span class="tag tag-ok">on</span>
-          {% elif u.role == 'admin' %}<span class="tag tag-warn">set up at next sign-in</span>
-          {% else %}<span class="tag">off</span>{% endif %}
-        </td>
         <td><small>{{ u.last_login|local_short if u.last_login else 'never' }}</small>{% if u.failed_logins %}<br><small class="warn-text">{{ u.failed_logins }} failed attempt(s)</small>{% endif %}</td>
         <td>
           {% if not u.active %}<span class="tag">deactivated</span>
@@ -62,12 +57,6 @@
         <td class="actions">
           {% if locked %}
           <form method="post" action="{{ url_for('main.users_unlock', user_id=u.id) }}" class="inline">{{ m.csrf() }}<button type="submit" class="small outline">Unlock</button></form>
-          {% endif %}
-          {% if u.has_totp %}
-          <form method="post" action="{{ url_for('main.users_reset_2fa', user_id=u.id) }}" class="inline"
-                data-confirm="Reset two-factor for {{ u.email }}? They will scan a new QR code at the next sign-in.">
-            {{ m.csrf() }}<button type="submit" class="small outline">Reset 2FA</button>
-          </form>
           {% endif %}
           {% if not me %}
           <form method="post" action="{{ url_for('main.users_toggle_active', user_id=u.id) }}" class="inline"

@@ -70,8 +70,8 @@ def production_warnings(path: os.PathLike[str]) -> list[str]:
         if settings.dashboard_show_transcripts:
             warnings.append("DASHBOARD_SHOW_TRANSCRIPTS=true — every dashboard user can read transcripts.")
         if not settings.dashboard_allowed_ips:
-            warnings.append("DASHBOARD_ALLOWED_IPS is empty — the dashboard is reachable from any address "
-                            "(fine if intended; consider an office/VPN allowlist).")
+            warnings.append("DASHBOARD_ALLOWED_IPS is empty — the dashboard (password-only sign-in) is "
+                            "reachable from any address; an office/VPN allowlist is strongly recommended.")
     return warnings
 
 

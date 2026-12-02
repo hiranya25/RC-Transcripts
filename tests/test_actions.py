@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-import pyotp
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -189,17 +188,15 @@ def test_create_user_and_manage(admin_client: Any, db: Session, settings: Any, a
     assert get_user(db, uid).active is True
     u = get_user(db, uid)
     u.failed_logins, u.locked_until = 3, utcnow() + timedelta(minutes=10)
-    user_svc.set_totp_secret(settings, u, user_svc.new_totp_secret())
     db.commit()
     post(admin_client, f"/users/{uid}/unlock")
-    post(admin_client, f"/users/{uid}/reset-2fa")
     u = get_user(db, uid)
-    assert u.locked_until is None and u.failed_logins == 0 and u.totp_secret_encrypted is None
+    assert u.locked_until is None and u.failed_logins == 0
     new_pw = "Pw-new-" + PASSWORD
     post(admin_client, f"/users/{uid}/password", {"password": new_pw})
     assert user_svc.verify_password(get_user(db, uid), new_pw)
     for action in ("user_created", "user_role_changed", "user_deactivated", "user_activated", "user_unlocked",
-                   "user_2fa_reset", "user_password_reset"):
+                   "user_password_reset"):
         assert _audits(db, action) == 1, action
 
 
@@ -218,7 +215,7 @@ def test_cannot_lock_yourself_out(admin_client: Any, db: Session, admin: dict[st
 
 
 def test_last_admin_protected(admin_client: Any, db: Session, settings: Any, admin: dict[str, Any]) -> None:
-    uid, _ = create_user(db, settings, "second@example.com", "admin", totp=True)
+    uid, _ = create_user(db, settings, "second@example.com", "admin")
     post(admin_client, f"/users/{uid}/role", {"role": "viewer"})
     assert get_user(db, uid).role == "viewer"  # allowed: another admin remains
     me = get_user(db, admin["id"])
@@ -235,24 +232,6 @@ def test_change_own_password(viewer_client: Any, db: Session, viewer: dict[str, 
                                               "confirm_password": new_pw})
     assert user_svc.verify_password(get_user(db, viewer["id"]), new_pw)
     assert _audits(db, "password_changed") == 1
-
-
-def test_viewer_enables_and_disables_2fa(viewer_client: Any, db: Session, settings: Any,
-                                         viewer: dict[str, Any]) -> None:
-    import re
-
-    page = viewer_client.get("/account/2fa").get_data(as_text=True)
-    secret = re.search(r'class="secret-key">([A-Z2-7]+)<', page).group(1)
-    token = csrf_token(viewer_client, "/account/2fa")
-    viewer_client.post("/account/2fa", data={"csrf_token": token, "code": pyotp.TOTP(secret).now()})
-    assert user_svc.get_totp_secret(settings, get_user(db, viewer["id"])) == secret
-    post(viewer_client, "/account/2fa/disable", {"current_password": PASSWORD})
-    assert get_user(db, viewer["id"]).totp_secret_encrypted is None
-
-
-def test_admin_cannot_disable_own_2fa(admin_client: Any, db: Session, admin: dict[str, Any]) -> None:
-    post(admin_client, "/account/2fa/disable", {"current_password": PASSWORD})
-    assert get_user(db, admin["id"]).totp_secret_encrypted is not None
 
 
 def test_login_after_password_reset_by_admin(admin_client: Any, app: Any, db: Session, viewer: dict[str, Any]) -> None:

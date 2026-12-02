@@ -1,4 +1,4 @@
-"""Fernet encryption for values stored in the database (access tokens, TOTP secrets)."""
+"""Fernet encryption for values stored in the database (cached API access tokens)."""
 
 from __future__ import annotations
 

@@ -1,24 +1,20 @@
-"""Dashboard users: Argon2 passwords, lockout and TOTP two-factor."""
+"""Dashboard users: Argon2 passwords and lockout."""
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-import pyotp
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.config import Settings
-from app.crypto import decrypt, encrypt
 from app.db import ROLES, DashboardUser
 from app.timeutil import utcnow
 
 MAX_FAILED_LOGINS = 5
 LOCKOUT = timedelta(minutes=15)
 MIN_PASSWORD_LENGTH = 12
-TOTP_ISSUER = "calltx dashboard"
 
 _hasher = PasswordHasher()
 # Verified against when the email is unknown, so timing does not reveal which emails exist.
@@ -86,7 +82,7 @@ def is_locked(user: DashboardUser, now: datetime | None = None) -> bool:
 
 
 def register_failure(user: DashboardUser, now: datetime | None = None) -> None:
-    """Count a failed password/TOTP attempt; lock for 15 min after 5."""
+    """Count a failed sign-in attempt; lock for 15 min after 5."""
     now = now or utcnow()
     user.failed_logins = (user.failed_logins or 0) + 1
     if user.failed_logins >= MAX_FAILED_LOGINS:
@@ -114,30 +110,3 @@ def active_admin_count(session: Session) -> int:
         )
         or 0
     )
-
-
-# --- TOTP -----------------------------------------------------------------------
-def new_totp_secret() -> str:
-    return pyotp.random_base32()
-
-
-def provisioning_uri(secret: str, email: str) -> str:
-    return pyotp.TOTP(secret).provisioning_uri(name=email, issuer_name=TOTP_ISSUER)
-
-
-def verify_totp_code(secret: str, code: str) -> bool:
-    code = "".join(ch for ch in (code or "") if ch.isdigit())
-    if len(code) != 6:
-        return False
-    return pyotp.TOTP(secret).verify(code, valid_window=1)
-
-
-def set_totp_secret(settings: Settings, user: DashboardUser, secret: str | None) -> None:
-    """Store (encrypted) or clear the user's TOTP secret."""
-    user.totp_secret_encrypted = encrypt(settings, secret) if secret else None
-
-
-def get_totp_secret(settings: Settings, user: DashboardUser) -> str | None:
-    if not user.totp_secret_encrypted:
-        return None
-    return decrypt(settings, user.totp_secret_encrypted)

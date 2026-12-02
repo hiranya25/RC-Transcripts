@@ -260,7 +260,7 @@ def seed(
     _health_and_checkpoints(session, rng, now, calls, settings)
     if admin_id:
         for days_ago in (6, 3, 1, 0):
-            session.add(AuditLog(user_id=admin_id, action="login", target=f"user:{admin_id}", details={"2fa": True},
+            session.add(AuditLog(user_id=admin_id, action="login", target=f"user:{admin_id}", details=None,
                                  at=now - timedelta(days=days_ago, hours=rng.randint(0, 5))))
     session.flush()
 

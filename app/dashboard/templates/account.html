@@ -11,24 +11,8 @@
       <dt>Email</dt><dd>{{ row.email }}</dd>
       <dt>Role</dt><dd>{{ row.role }}</dd>
       <dt>Last sign-in</dt><dd>{{ row.last_login|local }}</dd>
-      <dt>Two-factor</dt>
-      <dd>
-        {% if row.has_totp %}<span class="tag tag-ok">on</span>{% else %}<span class="tag">off</span>{% endif %}
-      </dd>
     </dl>
-    {% if not row.has_totp %}
-      <p><a href="{{ url_for('auth.account_2fa') }}" role="button" class="secondary">Turn on two-factor sign-in</a></p>
-    {% elif not row.is_admin %}
-      <form method="post" action="{{ url_for('auth.account_2fa_disable') }}">
-        {{ m.csrf() }}
-        <label>Current password (to turn two-factor off)
-          <input type="password" name="current_password" required autocomplete="current-password">
-        </label>
-        <button type="submit" class="secondary outline">Turn off two-factor</button>
-      </form>
-    {% else %}
-      <p class="muted"><small>Two-factor is required for admins. If you lose your phone, another admin can reset it on the Users page.</small></p>
-    {% endif %}
+    <p class="muted"><small>Forgot your password? Ask an admin to set a temporary one on the Users page.</small></p>
   </article>
 
   <article>

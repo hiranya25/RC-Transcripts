@@ -20,10 +20,7 @@ click==8.5.1
 
 # --- security ---
 argon2-cffi==25.1.0
-pyotp==2.12.2
 cryptography==50.0.2
-# QR code (SVG, pure Python) so admins can scan the TOTP secret into an authenticator app
-qrcode==8.2
 
 # --- config / HTTP ---
 python-dotenv==1.2.4

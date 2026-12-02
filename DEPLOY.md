@@ -359,14 +359,19 @@ Hinglish read best.
 1. **Restart the app:**
    - Option A: **Setup Python App → calltx → Restart**.
    - Option B: ⌨ `mkdir -p ~/calltx/tmp && touch ~/calltx/tmp/restart.txt`.
-2. Open **https://calls.example.com** and sign in with the admin from step 10.
-3. **Two-factor sign-in:** scan the QR code with an authenticator app (Google
-   Authenticator, Microsoft Authenticator, 1Password) and enter the code.
-4. **Health:** every key you filled in shows *configured*.
-5. **Rules:** add the people and customer numbers whose calls should be
+2. Open **https://calls.example.com** and sign in with the admin email and
+   password from step 10.
+3. **Health:** every key you filled in shows *configured*.
+4. **Rules:** add the people and customer numbers whose calls should be
    transcribed.
-6. **Users:** add the other dashboard users. Viewers can see but not change
-   anything; admins need two-factor sign-in.
+5. **Users:** add the other dashboard users, each with an email and a
+   temporary password (12+ characters) that you hand over in person. Viewers
+   can see but not change anything. Users change their password under **My
+   account**.
+
+Sign-in is **email + password only** (no authenticator app). Keep admin
+passwords long and unique, keep the number of admins small, and set
+`DASHBOARD_ALLOWED_IPS` to your office/VPN addresses if you can.
 
 If the page shows an error, see
 [Troubleshooting](#troubleshooting): usually `.env`, the database, or the
@@ -459,7 +464,7 @@ ones. New calls always go first. It is safe to run again.
 - [ ] `$VENV/bin/python scripts/check_env.py --component all --db` passes with **no warnings**.
 - [ ] `ls -l ~/calltx/.env` shows `-rw-------`, and `INITIAL_ADMIN_PASSWORD` is gone.
 - [ ] `ENV=production`, and `DEV_AUTO_LOGIN` is absent or `false` (production refuses to start otherwise).
-- [ ] `http://calls.example.com` redirects to **https**, and the admin has two-factor sign-in on.
+- [ ] `http://calls.example.com` redirects to **https**; admin passwords are long and unique; `DASHBOARD_ALLOWED_IPS` set if possible.
 - [ ] The project is **outside** `public_html` (`check_env.py` warns if not).
 - [ ] `systemctl list-timers 'calltx-*'` lists both timers; the Overview shows a fresh poll and heartbeat.
 - [ ] One real call verified in Zoho (duration, link, attachment).
@@ -515,11 +520,11 @@ bash /home/USER/calltx/deploy/install_units.sh USER /home/USER/calltx /home/USER
   log. Include it in cPanel/WHM backups, or dump it daily:
   `pg_dump USER_calltx | gzip > ~/backups/calltx-$(date +%F).sql.gz`.
 - **`.env`:** back it up **separately and securely**, never next to the
-  database dump. Whoever has both could decrypt the cached tokens and the
-  two-factor secrets.
-- **If `TOKEN_ENCRYPTION_KEY` is lost:** cached tokens renew automatically,
-  but every admin must set up two-factor sign-in again. Another admin can reset
-  it on the **Users** page.
+  database dump. Whoever has both could decrypt the cached API tokens.
+- **If `TOKEN_ENCRYPTION_KEY` is lost:** blank it in `.env` and run
+  `check_env.py --generate-missing-keys`; cached tokens renew automatically.
+- **Forgotten dashboard password:** another admin sets a temporary one on the
+  **Users** page (this also unlocks the account).
 
 ### Changing credentials
 

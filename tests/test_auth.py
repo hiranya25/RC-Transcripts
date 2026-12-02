@@ -1,4 +1,4 @@
-"""Login, TOTP, lockout, idle timeout, CSRF, cookies, headers, IP allowlist."""
+"""Login (email + password), lockout, idle timeout, CSRF, cookies, headers, IP allowlist."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-import pyotp
 import pytest
 from flask import Flask
 from freezegun import freeze_time
@@ -28,7 +27,7 @@ def test_login_page_and_anonymous_redirects(client: Any) -> None:
     assert r.status_code == 401 and r.get_json() == {"error": "not_authenticated"}
 
 
-def test_viewer_login_without_2fa(client: Any, db: Session, viewer: dict[str, Any]) -> None:
+def test_viewer_login(client: Any, db: Session, viewer: dict[str, Any]) -> None:
     r = login(client, viewer["email"])
     assert r.status_code == 302 and r.headers["Location"].endswith("/")
     assert client.get("/").status_code == 200
@@ -62,52 +61,27 @@ def test_lockout_after_five_failures(client: Any, db: Session, viewer: dict[str,
         assert client.get("/").status_code == 200
 
 
-def test_admin_first_login_enrolls_totp(client: Any, db: Session, settings: Settings) -> None:
-    uid, _ = create_user(db, settings, "new-admin@example.com", "admin")
-    r = login(client, "new-admin@example.com")
-    assert r.status_code == 302 and r.headers["Location"].endswith("/login/2fa")
-    # not signed in yet
-    assert client.get("/").status_code == 302
-    page = client.get("/login/2fa").get_data(as_text=True)
-    secret = re.search(r'class="secret-key">([A-Z2-7]+)<', page).group(1)
-    assert "data:image/svg+xml;base64," in page
-    token = csrf_token(client, "/login/2fa")
-    bad = client.post("/login/2fa", data={"csrf_token": token, "code": "000000"})
-    assert bad.status_code == 401
-    r = client.post("/login/2fa", data={"csrf_token": token, "code": pyotp.TOTP(secret).now()})
-    assert r.status_code == 302 and r.headers["Location"].endswith("/")
-    row = get_user(db, uid)
-    assert row.totp_secret_encrypted and secret not in row.totp_secret_encrypted
-    assert client.get("/users").status_code == 200
-
-
-def test_admin_login_requires_code(client: Any, admin: dict[str, Any], db: Session) -> None:
+def test_admin_signs_in_with_password_only(client: Any, db: Session, admin: dict[str, Any]) -> None:
     r = login(client, admin["email"])
-    assert r.headers["Location"].endswith("/login/2fa")
-    page = client.get("/login/2fa").get_data(as_text=True)
-    assert "secret-key" not in page  # existing secret is never shown again
-    token = csrf_token(client, "/login/2fa")
-    for _ in range(5):
-        client.post("/login/2fa", data={"csrf_token": token, "code": "000000"})
-    assert get_user(db, admin["id"]).locked_until is not None
-    assert login(client, admin["email"], totp_secret=admin["secret"]).status_code in (302, 401)
-    assert client.get("/").status_code == 302  # still locked → not signed in
-
-
-def test_pending_2fa_expires(client: Any, admin: dict[str, Any]) -> None:
-    with freeze_time(utcnow()) as frozen:
-        login(client, admin["email"])
-        frozen.tick(timedelta(minutes=6))
-        r = client.get("/login/2fa")
-        assert r.status_code == 302 and r.headers["Location"].endswith("/login")
-
-
-def test_viewer_with_totp_needs_code(client: Any, db: Session, settings: Settings) -> None:
-    _, secret = create_user(db, settings, "v2@example.com", "viewer", totp=True)
-    r = login(client, "v2@example.com")
-    assert r.headers["Location"].endswith("/login/2fa")
-    r = login(client, "v2@example.com", totp_secret=secret)
     assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    assert client.get("/users").status_code == 200  # admin pages open straight away
+    assert get_user(db, admin["id"]).last_login is not None
+
+
+def test_no_two_factor_pages(client: Any, admin: dict[str, Any]) -> None:
+    login(client, admin["email"])
+    for path in ("/login/2fa", "/account/2fa"):
+        assert client.get(path).status_code == 404
+    page = client.get("/account").get_data(as_text=True)
+    assert "two-factor" not in page.lower() and "authenticator" not in page.lower()
+
+
+def test_admin_lockout_still_applies(client: Any, db: Session, admin: dict[str, Any]) -> None:
+    for _ in range(5):
+        assert login(client, admin["email"], password="wrong-" + PASSWORD).status_code == 401
+    assert get_user(db, admin["id"]).locked_until is not None
+    assert login(client, admin["email"]).status_code == 401  # correct password refused while locked
+    assert client.get("/users").status_code == 302
 
 
 def test_logout(viewer_client: Any) -> None:
@@ -168,13 +142,16 @@ def test_next_redirect_after_login(client: Any, viewer: dict[str, Any]) -> None:
     assert r.headers["Location"].endswith("/calls?status=failed")
 
 
-def test_promoted_viewer_without_2fa_cannot_use_admin_pages(viewer_client: Any, db: Session,
-                                                              viewer: dict[str, Any]) -> None:
+def test_role_change_applies_on_next_request(viewer_client: Any, db: Session, viewer: dict[str, Any]) -> None:
+    assert viewer_client.get("/users").status_code == 403
     row = get_user(db, viewer["id"])
     row.role = "admin"
     db.commit()
-    r = viewer_client.get("/users")
-    assert r.status_code == 403 and "two-factor" in r.get_data(as_text=True)
+    assert viewer_client.get("/users").status_code == 200
+    row = get_user(db, viewer["id"])
+    row.role = "viewer"
+    db.commit()
+    assert viewer_client.get("/users").status_code == 403
 
 
 def test_security_headers(client: Any) -> None:
@@ -224,7 +201,7 @@ class TestDevAutoLogin:
     def test_signs_in_first_admin_from_localhost(self, client: Any, admin: dict[str, Any], db: Session) -> None:
         r = client.get("/")
         assert r.status_code == 200 and "automatic sign-in is ON" in r.get_data(as_text=True)
-        assert client.get("/users").status_code == 200  # admin pages work (treated as 2FA'd)
+        assert client.get("/users").status_code == 200  # admin pages work
         r = client.get("/login")
         assert r.status_code == 302 and r.headers["Location"].endswith("/")
         assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == "dev_auto_login")) == 1

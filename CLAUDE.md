@@ -65,7 +65,7 @@ Server specs (CPU cores, RAM, GPU) are not yet confirmed. Make the Whisper model
 - `faster-whisper` — transcription
 - `SQLAlchemy 2.x` + `psycopg[binary]` (v3) + `alembic` — database and migrations
 - `Flask`, `Flask-Login`, `Flask-WTF` (CSRF), `Jinja2` — dashboard
-- `argon2-cffi` — password hashing; `pyotp` — TOTP two-factor for admins
+- `argon2-cffi` — password hashing (no second factor — see §12)
 - `python-dotenv` — config from `.env`
 - `cryptography` (Fernet) — encrypt cached tokens in the database
 - `pytest`, `responses` (HTTP mocking), `freezegun` — tests
@@ -220,7 +220,7 @@ Rules:
 - systemd units load secrets with `EnvironmentFile=` pointing at `.env` — never inline `Environment=KEY=value` for secrets.
 - cPanel Python App: load `.env` in `passenger_wsgi.py` via `config.py`; do **not** paste secrets into cPanel's environment-variable UI.
 - Never log, print, display or return secrets: mask them in error messages, exception traces and the dashboard. The health page may show "configured / missing", never a value.
-- **What may be stored in the database:** short-lived access tokens obtained at runtime (encrypted with `TOKEN_ENCRYPTION_KEY`), password **hashes**, and per-user TOTP secrets (encrypted with `TOKEN_ENCRYPTION_KEY`). Long-lived credentials (JWT, refresh token, client secrets) are **never** written to the database.
+- **What may be stored in the database:** short-lived access tokens obtained at runtime (encrypted with `TOKEN_ENCRYPTION_KEY`), and password **hashes**. Long-lived credentials (JWT, refresh token, client secrets) are **never** written to the database.
 - Tests use fake values set inside the test setup (e.g. `monkeypatch.setenv`) — never a real `.env`.
 - Never ask me to paste a secret into chat. If a secret is needed, tell me which `.env` key to fill in.
 
@@ -285,7 +285,7 @@ failed     → expired                 (recording no longer exists in RingCentra
 | `oauth_tokens` | provider PK, access_token_encrypted, expires_at |
 | `rc_extensions` | extension_id PK, name, email, extension_number, status, synced_at (cached daily for the dashboard) |
 | `zoho_users` | zoho_user_id PK, email, name, active, synced_at |
-| `dashboard_users` | id, email UNIQUE, password_hash, role (`viewer` / `admin`), totp_secret_encrypted NULL, failed_logins, locked_until, last_login |
+| `dashboard_users` | id, email UNIQUE, password_hash, role (`viewer` / `admin`), failed_logins, locked_until, last_login |
 | `audit_log` | id, user_id, action, target, details JSONB, at |
 
 ---
@@ -460,7 +460,7 @@ Top bar on every page: app name, navigation, **notifications bell with unread co
 
 | Route | Page | Role |
 |---|---|---|
-| `/login`, `/logout`, `/login/2fa` | Login (+ TOTP step for admins) | — |
+| `/login`, `/logout` | Login (email + password) | — |
 | `/` | **Overview**: counts today / 7 days by status, minutes transcribed, queue sizes, oldest pending, last poll, worker heartbeat, health badge (green/amber/red) | viewer |
 | `/calls` | **Calls list**: filters (date range, status, agent, direction, selected/not selected, matched/unmatched), search by number, 50 per page, masked numbers | viewer |
 | `/calls/<id>` | **Call detail**: all fields, why selected, status history (from audit/runs), last error, next attempt time, Zoho link, transcript preview if `DASHBOARD_SHOW_TRANSCRIPTS=true` | viewer |
@@ -470,7 +470,7 @@ Top bar on every page: app name, navigation, **notifications bell with unread co
 | `/rules` | **Selection rules**: list, add (pick a person from `rc_extensions` or type a number), set direction, pause/resume, delete, "apply to last N days" | admin |
 | `/notifications` | Full notifications history with filters | viewer |
 | `/health` | Health details | admin |
-| `/users` | Manage dashboard users, roles, reset 2FA | admin |
+| `/users` | Manage dashboard users, roles, passwords, unlock | admin |
 | `GET /api/notifications/summary` | JSON `{unread, items:[...latest 10]}` | viewer |
 | `POST /api/notifications/<id>/read`, `POST /api/notifications/read-all` | | viewer |
 
@@ -480,7 +480,7 @@ Every admin action writes to `audit_log`.
 
 - HTTPS only; secure, HttpOnly, SameSite=Lax cookies; idle timeout `SESSION_IDLE_MINUTES`.
 - Argon2 password hashing; lock account for 15 min after 5 failed logins.
-- TOTP two-factor **required for admins**, optional for viewers.
+- **No second factor:** users sign in with the email and password an admin set for them (decision 2026-12-03, replacing the earlier TOTP requirement for admins). Lockout, idle timeout, HTTPS and the optional IP allowlist still apply; `DASHBOARD_ALLOWED_IPS` is strongly recommended.
 - CSRF on all POST forms and JSON POSTs.
 - Optional IP allowlist (`DASHBOARD_ALLOWED_IPS`).
 - The dashboard process **never** loads Whisper or calls RingCentral/Zoho, except the rules page reading the cached `rc_extensions` table.
@@ -543,7 +543,7 @@ Every phase starts by checking that `.env.example` lists every setting that phas
 - All database models and the first Alembic migration (§6) — the dashboard needs the real schema from day one.
 - `scripts/seed_demo.py`: fills the database with realistic **fake** data: ~300 calls across all statuses (synced, failed with different steps and attempt counts, not selected, skipped, expired), 8–10 fake RingCentral extensions, a few selection rules, ~15 notifications at all levels (some read, some resolved), runs, and audit entries. Fake names and numbers only (e.g. `+91 90000 0XXXX`). Refuses to run unless `ENV=demo` or `ENV=staging`.
 - `scripts/create_admin.py`: creates the first admin from `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` in `.env`, then tells me to remove the password line.
-- The full dashboard from §12: login, TOTP for admins, lockout, layout and top bar, **notifications bell + panel** (polling every 30 s), Overview, Calls list with filters and search, Call detail, Transcribe/Retry actions, Selection rules page, Notifications history, Health (showing demo values), Users, audit log.
+- The full dashboard from §12: login, lockout, layout and top bar, **notifications bell + panel** (polling every 30 s), Overview, Calls list with filters and search, Call detail, Transcribe/Retry actions, Selection rules page, Notifications history, Health (showing demo values), Users, audit log.
 - Admin actions (manual pick, retry, rule changes, mark read) **really update the database** — they just do nothing further until the backend exists.
 - `passenger_wsgi.py` so it can run under cPanel; also runnable locally with `flask run`.
 - Tests: auth, lockout, roles, CSRF, every route returns 200 for the right role and 403 for the wrong one, notifications API, admin actions change the right rows, secret-scan test.

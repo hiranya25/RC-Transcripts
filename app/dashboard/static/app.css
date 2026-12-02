@@ -251,9 +251,6 @@ details.raw pre { max-height: 28rem; overflow: auto; font-size: 0.8em; padding: 
   border-radius: 0.6rem; padding: 0.6rem 0.8rem; font-size: 0.9em; font-weight: 600; }
 .info-strip svg { color: #d4a900; flex: none; }
 .auth-card input { background: #fff; }
-.qr { text-align: center; margin: 1rem 0; }
-.qr img { background: #fff; padding: 6px; border: 1px solid var(--slate-200); border-radius: 0.6rem; }
-.secret-key { display: block; word-break: break-all; padding: 0.6rem; margin-top: 0.4rem; }
 .error-card { margin-top: 2rem; border-top: 5px solid var(--brand-gold); }
 
 /* user menu items: "Sign out" (a form button) lines up with the links */

@@ -145,7 +145,7 @@ Every setting lives in `.env` (template with comments:
 it. Settings are validated per component, so the dashboard starts without
 RingCentral, Zoho or Whisper keys. Secrets never appear in code, logs, the
 dashboard or the database. The only exceptions are encrypted short-lived access
-tokens and TOTP secrets, plus password hashes.
+API tokens, plus password hashes.
 
 | `ENV` | Meaning |
 |---|---|
@@ -213,7 +213,7 @@ app/retry.py               retry schedule, failure / success / expiry handling
 app/notifications.py       notifications bar (no emails) · app/health.py health checks
 app/pipeline/              poll · download · transcribe · zoho_sync · cleanup · catchup (+ backfill)
 app/worker.py              worker loop: leases, priority, heartbeat, graceful stop
-app/dashboard/             Flask app: routes, auth (Argon2, TOTP, lockout), templates, static
+app/dashboard/             Flask app: routes, auth (Argon2 passwords, lockout), templates, static
 app/users.py · audit.py · crypto.py · phone.py · logging_setup.py · demo.py · benchmark.py
 scripts/                   poll, worker, catchup, backfill, check_env, create_admin, seed_demo, benchmark_whisper
 deploy/                    systemd units, logrotate config, install_units.sh

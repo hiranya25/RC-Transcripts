@@ -412,8 +412,7 @@ def users_create() -> Any:
         return redirect(url_for("main.users"))
     audit(db, current_user.id, "user_created", f"user:{row.id}", {"email": row.email, "role": role})
     db.commit()
-    note = " They will set up two-factor at first sign-in." if role == "admin" else ""
-    flash(f"User {row.email} created. Share the temporary password with them in person.{note}", "success")
+    flash(f"User {row.email} created. Share the temporary password with them in person.", "success")
     return redirect(url_for("main.users"))
 
 
@@ -465,19 +464,6 @@ def users_toggle_active(user_id: int) -> Any:
     audit(db, current_user.id, "user_activated" if row.active else "user_deactivated", f"user:{row.id}")
     db.commit()
     flash(f"{row.email} {'activated' if row.active else 'deactivated'}.", "success")
-    return redirect(url_for("main.users"))
-
-
-@bp.route("/users/<int:user_id>/reset-2fa", methods=["POST"])
-@admin_required
-def users_reset_2fa(user_id: int) -> Any:
-    db = get_db()
-    row = _target_user(user_id)
-    user_svc.set_totp_secret(get_settings(), row, None)
-    audit(db, current_user.id, "user_2fa_reset", f"user:{row.id}")
-    db.commit()
-    who = "Your" if row.id == current_user.id else f"{row.email}'s"
-    flash(f"{who} two-factor was reset. It will be set up again at the next sign-in.", "success")
     return redirect(url_for("main.users"))
 
 

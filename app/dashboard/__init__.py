@@ -158,7 +158,7 @@ def _register_hooks(app: Flask, settings: Settings) -> None:
         from sqlalchemy import select
 
         from app.audit import audit
-        from app.dashboard.auth import _start_session
+        from app.dashboard.auth import start_session
         from app.db import DashboardUser
 
         db = get_db()
@@ -170,10 +170,10 @@ def _register_hooks(app: Flask, settings: Settings) -> None:
         )
         if row is None:
             return None  # no admin yet → normal sign-in page
-        _start_session(row, mfa=True)
+        start_session(row)
         audit(db, row.id, "dev_auto_login", f"user:{row.id}")
         db.commit()
-        if request.endpoint in ("auth.login", "auth.login_2fa", "auth.logout"):
+        if request.endpoint in ("auth.login", "auth.logout"):
             return redirect(url_for("main.overview"))
         return None
 
