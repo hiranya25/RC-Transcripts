@@ -60,6 +60,40 @@ def first_matching_rule(rules: Iterable[SelectionRule], call: Call) -> Selection
     return None
 
 
+def classify_new_call(
+    session: Session,
+    call: Call,
+    rules: Iterable[SelectionRule],
+    *,
+    is_internal: bool,
+    has_recording: bool,
+    min_seconds: int,
+    now: datetime | None = None,
+) -> str:
+    """Decide a newly discovered call (§7.2): skipped, selected or not_selected.
+
+    Skipped first: internal calls, calls shorter than ``min_seconds`` and calls
+    without a recording. Otherwise the first matching **active** rule selects it.
+    Returns the new status.
+    """
+    now = now or utcnow()
+    if is_internal:
+        set_status(session, call, "skipped", message="Internal call (both parties are our extensions)", at=now)
+    elif (call.duration_sec or 0) < min_seconds:
+        set_status(session, call, "skipped", message=f"Shorter than {min_seconds} s", at=now)
+    elif not has_recording:
+        set_status(session, call, "skipped", message="No recording in RingCentral", at=now)
+    else:
+        rule = first_matching_rule([r for r in rules if r.active], call)
+        if rule is not None:
+            call.selected_by = rule.selected_by_tag
+            call.next_attempt_at = now
+            set_status(session, call, "selected", message=f"Matched rule #{rule.id}", at=now)
+        else:
+            set_status(session, call, "not_selected", message="No rule matched", at=now)
+    return call.status
+
+
 def manual_pick(session: Session, call: Call, user_id: int, now: datetime | None = None) -> bool:
     """Select a ``not_selected`` call by hand. Returns False if the call is not eligible."""
     if call.status != "not_selected":

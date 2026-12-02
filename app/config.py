@@ -42,7 +42,10 @@ DASHBOARD = frozenset({GENERAL, DATABASE, DASHBOARD_GROUP, STORAGE})
 SEED = frozenset({GENERAL, DATABASE, STORAGE})
 CREATE_ADMIN = frozenset({GENERAL, DATABASE, BOOTSTRAP})
 POLLER = frozenset({GENERAL, DATABASE, RINGCENTRAL, STORAGE})
-WORKER = frozenset({GENERAL, DATABASE, RINGCENTRAL, ZOHO, WHISPER, STORAGE})
+#: The worker transcribes and syncs to Zoho; it never calls RingCentral (the poller downloads).
+WORKER = frozenset({GENERAL, DATABASE, WHISPER, STORAGE, ZOHO})
+CATCHUP = frozenset({GENERAL, DATABASE, RINGCENTRAL, STORAGE, ZOHO})
+BACKFILL = frozenset({GENERAL, DATABASE, RINGCENTRAL, STORAGE})
 ALL_COMPONENTS = frozenset(
     {GENERAL, DATABASE, DASHBOARD_GROUP, RINGCENTRAL, ZOHO, WHISPER, STORAGE, BOOTSTRAP}
 )
@@ -68,7 +71,13 @@ REQUIRED_PLAIN_KEYS: dict[str, str] = {
 }
 
 ENVIRONMENTS = ("production", "staging", "demo")
+WHISPER_DEVICES = ("cpu", "cuda", "auto")
+WHISPER_COMPUTE_TYPES = (
+    "int8", "int8_float32", "int8_float16", "int8_bfloat16", "int16",
+    "float16", "bfloat16", "float32", "default", "auto",
+)
 UNMATCHED_MODES = ("unlinked", "create_lead")
+CALL_DURATION_FORMATS = ("mm:ss", "hh:mm")
 _TRUE = {"1", "true", "yes", "on"}
 _FALSE = {"0", "false", "no", "off", ""}
 
@@ -136,6 +145,7 @@ class Settings:
     zoho_unmatched_mode: str = "unlinked"
     zoho_description_max_chars: int = 2000
     zoho_crm_web_url: str = ""
+    zoho_call_duration_format: str = "mm:ss"
 
     whisper_model: str = "large-v3"
     whisper_device: str = "cpu"
@@ -325,9 +335,25 @@ def load_settings(
     if unmatched not in UNMATCHED_MODES:
         errors.append("ZOHO_UNMATCHED_MODE must be one of: " + ", ".join(UNMATCHED_MODES))
 
+    whisper_device = text("WHISPER_DEVICE", "cpu").lower()
+    if whisper_device not in WHISPER_DEVICES:
+        errors.append("WHISPER_DEVICE must be one of: " + ", ".join(WHISPER_DEVICES))
+    whisper_compute_type = text("WHISPER_COMPUTE_TYPE", "int8").lower()
+    if whisper_compute_type not in WHISPER_COMPUTE_TYPES:
+        errors.append("WHISPER_COMPUTE_TYPE must be one of: " + ", ".join(WHISPER_COMPUTE_TYPES))
+
     dev_auto_login = boolean("DEV_AUTO_LOGIN", False)
     if dev_auto_login and env != "demo":
         errors.append("DEV_AUTO_LOGIN is only allowed when ENV=demo")
+
+    duration_format = text("ZOHO_CALL_DURATION_FORMAT", "mm:ss").lower()
+    if duration_format not in CALL_DURATION_FORMATS:
+        errors.append("ZOHO_CALL_DURATION_FORMAT must be one of: " + ", ".join(CALL_DURATION_FORMATS))
+    if ZOHO in comps:
+        for key, prefixes in (("ZOHO_ACCOUNTS_URL", ("https://accounts.zoho.",)),
+                              ("ZOHO_API_BASE", ("https://www.zohoapis.", "https://zohoapis."))):
+            if not text(key, "https://accounts.zoho.in" if key == "ZOHO_ACCOUNTS_URL" else "https://www.zohoapis.in/crm/v7").startswith(prefixes):
+                errors.append(f"{key} must be an https Zoho address ({prefixes[0]}…)")
 
     allowed_ips = []
     for item in [s.strip() for s in text("DASHBOARD_ALLOWED_IPS").split(",") if s.strip()]:
@@ -354,9 +380,10 @@ def load_settings(
         zoho_unmatched_mode=unmatched,
         zoho_description_max_chars=integer("ZOHO_DESCRIPTION_MAX_CHARS", 2000, 100),
         zoho_crm_web_url=text("ZOHO_CRM_WEB_URL").rstrip("/"),
+        zoho_call_duration_format=duration_format,
         whisper_model=text("WHISPER_MODEL", "large-v3"),
-        whisper_device=text("WHISPER_DEVICE", "cpu"),
-        whisper_compute_type=text("WHISPER_COMPUTE_TYPE", "int8"),
+        whisper_device=whisper_device,
+        whisper_compute_type=whisper_compute_type,
         whisper_cpu_threads=integer("WHISPER_CPU_THREADS", 4, 1),
         whisper_language=text("WHISPER_LANGUAGE"),
         whisper_translate_to_english=boolean("WHISPER_TRANSLATE_TO_ENGLISH", False),

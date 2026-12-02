@@ -1,0 +1,35 @@
+{
+  "uri": "https://platform.ringcentral.com/restapi/v1.0/account/~/call-log?view=Detailed&withRecording=true&page=2&perPage=3",
+  "records": [
+    {
+      "id": "CALLMULTILEG04", "sessionId": "500000000004", "startTime": "2026-11-30T05:30:00.000Z", "duration": 300,
+      "type": "Voice", "direction": "Inbound", "action": "Phone Call", "result": "Accepted",
+      "from": {"phoneNumber": "+91 90000 33333", "name": "CUSTOMER"},
+      "to": {"phoneNumber": "+918000000100", "name": "Main number"},
+      "recording": {"id": "700000000004", "type": "Automatic",
+                    "contentUri": "https://media.ringcentral.com/restapi/v1.0/account/100/recording/700000000004/content"},
+      "legs": [
+        {"legType": "Accept", "direction": "Inbound", "from": {"phoneNumber": "+919000033333"},
+         "to": {"phoneNumber": "+918000000100", "extensionId": "1000", "name": "Front Desk"}, "extension": {"id": 1000}},
+        {"legType": "FollowMe", "direction": "Inbound", "from": {"phoneNumber": "+919000033333"},
+         "to": {"extensionNumber": "103", "extensionId": "1003", "name": "Kabir Test"}, "extension": {"id": 1003}}
+      ]
+    },
+    {
+      "id": "CALLNOREC05", "sessionId": "500000000005", "startTime": "2026-11-30T05:40:00.000Z", "duration": 90,
+      "type": "Voice", "direction": "Inbound", "action": "Phone Call", "result": "Accepted",
+      "from": {"phoneNumber": "+919000044444"},
+      "to": {"phoneNumber": "+918000000100", "extensionId": "1001", "name": "Priya Test"}
+    },
+    {
+      "id": "CALLSHORT06", "sessionId": "500000000006", "startTime": "2026-11-30T05:50:00.000Z", "duration": 3,
+      "type": "Voice", "direction": "Inbound", "action": "Phone Call", "result": "Accepted",
+      "from": {"phoneNumber": "+919000011111"},
+      "to": {"phoneNumber": "+918000000100", "extensionId": "1001", "name": "Priya Test"},
+      "recording": {"id": "700000000006", "type": "Automatic",
+                    "contentUri": "https://media.ringcentral.com/restapi/v1.0/account/100/recording/700000000006/content"}
+    }
+  ],
+  "paging": {"page": 2, "perPage": 3, "pageStart": 3, "pageEnd": 5},
+  "navigation": {"previousPage": {"uri": "https://platform.ringcentral.com/restapi/v1.0/account/~/call-log?page=1&perPage=3"}}
+}

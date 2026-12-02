@@ -81,31 +81,31 @@
       <tr>
         {% if can_pick %}<th class="check-col"><input type="checkbox" id="check-all" aria-label="Tick all not-selected calls on this page"></th>{% endif %}
         <th>Time</th>
-        <th>Direction</th>
+        <th class="hide-sm">Direction</th>
         <th>Customer</th>
         <th>Agent</th>
         <th class="num">Duration</th>
         <th>Status</th>
-        <th>Selected by</th>
-        <th>Zoho</th>
+        <th class="hide-sm">Selected by</th>
+        <th class="hide-sm">Zoho</th>
       </tr>
     </thead>
     <tbody>
     {% for c in page.items %}
       <tr>
         {% if can_pick %}
-        <td class="check-col">
+        <td class="check-col c-check">
           {% if c.status == 'not_selected' %}<input type="checkbox" name="call_ids" value="{{ c.id }}" class="row-check" aria-label="Tick call {{ c.id }}">{% endif %}
         </td>
         {% endif %}
-        <td><a href="{{ url_for('main.call_detail', call_id=c.id) }}">{{ c.start_time|local_short }}</a></td>
-        <td>{{ '↙ In' if c.direction == 'Inbound' else '↗ Out' }}</td>
-        <td class="mono">{{ c.customer_number|masked }}</td>
-        <td>{{ c.agent_name or '—' }}</td>
-        <td class="num">{{ c.duration_sec|duration }}</td>
-        <td>{{ m.status_badge(c.status) }}{% if c.status == 'failed' %}<br><small class="muted">{{ c.failed_step|step_label }} · #{{ c.attempt_count }}</small>{% endif %}</td>
-        <td><small>{% if c.selected_by %}{{ 'Manual' if c.selected_by.startswith('manual') else ('Person rule' if ':agent:' in c.selected_by else 'Number rule') }}{% else %}<span class="muted">—</span>{% endif %}</small></td>
-        <td>{{ m.zoho_cell(c) }}</td>
+        <td class="c-time"><a href="{{ url_for('main.call_detail', call_id=c.id) }}">{{ c.start_time|local_short }}</a></td>
+        <td class="hide-sm">{{ '↙ In' if c.direction == 'Inbound' else '↗ Out' }}</td>
+        <td class="mono c-cust">{{ c.customer_number|masked }}</td>
+        <td class="c-agent">{{ c.agent_name or '—' }}</td>
+        <td class="num c-dur">{{ c.duration_sec|duration }}</td>
+        <td class="c-status">{{ m.status_badge(c.status) }}{% if c.status == 'failed' %}<br><small class="muted">{{ c.failed_step|step_label }} · #{{ c.attempt_count }}</small>{% endif %}</td>
+        <td class="hide-sm"><small>{% if c.selected_by %}{{ 'Manual' if c.selected_by.startswith('manual') else ('Person rule' if ':agent:' in c.selected_by else 'Number rule') }}{% else %}<span class="muted">—</span>{% endif %}</small></td>
+        <td class="hide-sm">{{ m.zoho_cell(c) }}</td>
       </tr>
     {% else %}
       <tr><td colspan="9" class="muted">No calls match these filters.</td></tr>

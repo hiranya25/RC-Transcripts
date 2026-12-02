@@ -29,7 +29,7 @@
 {{ m.pagination(page, 'main.audit_log', filter_args) }}
 <div class="overflow-auto">
 <table class="striped compact">
-  <thead><tr><th>When</th><th>User</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+  <thead><tr><th>When</th><th>User</th><th>Action</th><th>Target</th><th class="hide-sm">Details</th></tr></thead>
   <tbody>
   {% for a in page.items %}
     <tr>
@@ -41,7 +41,7 @@
           <a href="{{ url_for('main.call_detail', call_id=a.target[5:]|int) }}">{{ a.target }}</a>
         {% else %}<span class="mono"><small>{{ a.target or '—' }}</small></span>{% endif %}
       </td>
-      <td><small class="mono">{% if a.details %}{% for k, v in a.details|dictsort %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</small></td>
+      <td class="hide-sm"><small class="mono">{% if a.details %}{% for k, v in a.details|dictsort %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</small></td>
     </tr>
   {% else %}
     <tr><td colspan="5" class="muted">No entries.</td></tr>

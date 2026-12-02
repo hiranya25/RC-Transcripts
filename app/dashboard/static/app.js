@@ -115,7 +115,10 @@
     readAllBtn.addEventListener("click", function () {
       post(readAllUrl).then(function (res) { if (res && res.ok) { setCount(0); refresh(); } });
     });
+    var closeBtn = document.getElementById("notif-close");
+    if (closeBtn) { closeBtn.addEventListener("click", function () { close(); bell.focus(); }); }
 
+    if (window.location.hash === "#notifications") { open(); }
     refresh();
     setInterval(refresh, POLL_MS);
   }

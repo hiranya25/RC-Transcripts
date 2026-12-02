@@ -69,6 +69,8 @@ def create_app(settings: Settings | None = None, *, engine: Engine | None = None
     )
     app.extensions["calltx_settings"] = settings
     app.extensions["calltx_sessionmaker"] = make_sessionmaker(engine or make_engine(settings))
+    if settings.is_production:
+        _refuse_demo_data(app)
 
     csrf.init_app(app)
     login_manager.init_app(app)
@@ -83,6 +85,25 @@ def create_app(settings: Settings | None = None, *, engine: Engine | None = None
     _register_hooks(app, settings)
     _register_errors(app)
     return app
+
+
+class DemoDataInProduction(RuntimeError):
+    """The production dashboard must never show seeded demo data."""
+
+
+def _refuse_demo_data(app: Flask) -> None:
+    from app.demo import has_demo_data
+
+    with app.extensions["calltx_sessionmaker"]() as session:
+        try:
+            demo = has_demo_data(session)
+        except Exception:  # noqa: BLE001 — tables missing etc.: let the normal error pages report it
+            return
+    if demo:
+        raise DemoDataInProduction(
+            "ENV=production but the database contains demo data. Run `scripts/seed_demo.py --reset` with "
+            "ENV=demo against this database, or point DATABASE_URL at the real database."
+        )
 
 
 def _client_allowed(settings: Settings) -> bool:

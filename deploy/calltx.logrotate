@@ -1,0 +1,14 @@
+# Daily rotation of calltx logs, 30 days kept (CLAUDE.md §13).
+# Installed by deploy/install_units.sh as /etc/logrotate.d/calltx.
+# The app reopens its log files automatically (WatchedFileHandler), so no restart is needed.
+APP_DIR/logs/*.log {
+    su CPANEL_USER CPANEL_USER
+    daily
+    rotate 30
+    dateext
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0600 CPANEL_USER CPANEL_USER
+}

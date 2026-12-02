@@ -40,13 +40,22 @@ def test_missing_secret_names_key_not_value(base_env: dict[str, str]) -> None:
             assert value not in message
 
 
-def test_worker_requires_rc_and_zoho_keys(base_env: dict[str, str]) -> None:
+def test_poller_and_zoho_require_their_keys(base_env: dict[str, str]) -> None:
     with pytest.raises(ConfigError) as exc:
-        load_settings(cfg.WORKER, environ=base_env)
-    message = str(exc.value)
-    for key in ["RC_CLIENT_ID", "RC_CLIENT_SECRET", "RC_JWT", "ZOHO_CLIENT_ID", "ZOHO_CLIENT_SECRET",
-                "ZOHO_REFRESH_TOKEN", "ZOHO_DEFAULT_OWNER_EMAIL"]:
-        assert key in message
+        load_settings(cfg.POLLER, environ=base_env)
+    for key in ["RC_CLIENT_ID", "RC_CLIENT_SECRET", "RC_JWT"]:
+        assert key in str(exc.value)
+    with pytest.raises(ConfigError) as exc:
+        load_settings({cfg.GENERAL, cfg.ZOHO}, environ=base_env)
+    for key in ["ZOHO_CLIENT_ID", "ZOHO_CLIENT_SECRET", "ZOHO_REFRESH_TOKEN", "ZOHO_DEFAULT_OWNER_EMAIL"]:
+        assert key in str(exc.value)
+
+
+def test_worker_needs_zoho_not_ringcentral(base_env: dict[str, str]) -> None:
+    env = dict(base_env, ZOHO_CLIENT_ID="a", ZOHO_CLIENT_SECRET="b", ZOHO_REFRESH_TOKEN="c",
+               ZOHO_DEFAULT_OWNER_EMAIL="owner@example.com")
+    s = load_settings(cfg.WORKER, environ=env)
+    assert s.rc_jwt is None and s.zoho_refresh_token is not None
 
 
 def test_placeholders_count_as_missing(base_env: dict[str, str]) -> None:

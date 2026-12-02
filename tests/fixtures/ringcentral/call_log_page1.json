@@ -1,0 +1,34 @@
+{
+  "uri": "https://platform.ringcentral.com/restapi/v1.0/account/~/call-log?view=Detailed&withRecording=true&page=1&perPage=250",
+  "records": [
+    {
+      "id": "CALLINBOUND01", "sessionId": "500000000001", "startTime": "2026-11-30T05:00:00.000Z", "duration": 125,
+      "type": "Voice", "direction": "Inbound", "action": "Phone Call", "result": "Accepted",
+      "from": {"phoneNumber": "+919000011111", "name": "CUSTOMER"},
+      "to": {"phoneNumber": "+918000000100", "extensionNumber": "101", "extensionId": "1001", "name": "Priya Test"},
+      "recording": {"id": "700000000001", "type": "Automatic",
+                    "uri": "https://platform.ringcentral.com/restapi/v1.0/account/100/recording/700000000001",
+                    "contentUri": "https://media.ringcentral.com/restapi/v1.0/account/100/recording/700000000001/content"},
+      "legs": [{"legType": "Accept", "direction": "Inbound", "from": {"phoneNumber": "+919000011111"},
+                "to": {"phoneNumber": "+918000000100", "extensionId": "1001"}, "extension": {"id": 1001}}]
+    },
+    {
+      "id": "CALLOUTBOUND02", "sessionId": "500000000002", "startTime": "2026-11-30T05:10:00.000Z", "duration": 240,
+      "type": "Voice", "direction": "Outbound", "action": "VoIP Call", "result": "Call connected",
+      "from": {"phoneNumber": "+918000000100", "extensionNumber": "102", "extensionId": "1002", "name": "Vikram Test"},
+      "to": {"phoneNumber": "09000022222"},
+      "recording": {"id": "700000000002", "type": "Automatic",
+                    "contentUri": "https://media.ringcentral.com/restapi/v1.0/account/100/recording/700000000002/content"}
+    },
+    {
+      "id": "CALLINTERNAL03", "sessionId": "500000000003", "startTime": "2026-11-30T05:20:00.000Z", "duration": 60,
+      "type": "Voice", "direction": "Outbound", "action": "VoIP Call", "result": "Call connected",
+      "from": {"extensionNumber": "101", "extensionId": "1001", "name": "Priya Test"},
+      "to": {"extensionNumber": "102", "extensionId": "1002", "name": "Vikram Test"},
+      "recording": {"id": "700000000003", "type": "Automatic",
+                    "contentUri": "https://media.ringcentral.com/restapi/v1.0/account/100/recording/700000000003/content"}
+    }
+  ],
+  "paging": {"page": 1, "perPage": 3, "pageStart": 0, "pageEnd": 2},
+  "navigation": {"nextPage": {"uri": "https://platform.ringcentral.com/restapi/v1.0/account/~/call-log?view=Detailed&withRecording=true&page=2&perPage=3"}}
+}

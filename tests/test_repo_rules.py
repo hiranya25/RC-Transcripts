@@ -28,6 +28,11 @@ def _entropy(s: str) -> float:
     return -sum(c / len(s) * math.log2(c / len(s)) for c in counts.values())
 
 
+def _suspicious(token: str) -> bool:
+    """Random-looking token. Paths/URLs are checked piece by piece, so `/home/USER/...` is not flagged."""
+    return any(len(part) >= 24 and _looks_random(part) for part in token.split("/"))
+
+
 def _looks_random(token: str) -> bool:
     has_digit = any(ch.isdigit() for ch in token)
     has_alpha = any(ch.isalpha() for ch in token)
@@ -60,7 +65,7 @@ def test_no_secrets_in_repository() -> None:
             for m in pattern.finditer(text):
                 findings.append(f"{rel}: {name} at offset {m.start()}")
         for m in LONG_TOKEN.finditer(text):
-            if _looks_random(m.group(0)):
+            if _suspicious(m.group(0)):
                 findings.append(f"{rel}: random-looking string at offset {m.start()}")
     assert not findings, "Possible secrets found:\n" + "\n".join(findings)
 
@@ -73,6 +78,11 @@ def test_scanner_detects_samples(tmp_path: Path) -> None:
     assert ZOHO.search("1000." + "ab12" * 8 + "." + "cd34" * 8)
     assert PEM.search("-----" + "BEGIN RSA PRIVATE KEY-----")
     assert not _looks_random("ix_calls_status_next_attempt_and_more_words")
+    from cryptography.fernet import Fernet
+
+    assert _suspicious(Fernet.generate_key().decode())
+    assert _suspicious("KEY=" + secrets.token_urlsafe(40))
+    assert not _suspicious("VENV=/home/USER/virtualenv/calltx/3")
 
 
 def test_only_config_reads_environment() -> None:

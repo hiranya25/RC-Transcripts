@@ -29,6 +29,9 @@ GROUPS = {
     "create_admin": cfg.CREATE_ADMIN,
     "poller": cfg.POLLER,
     "worker": cfg.WORKER,
+    "whisper": frozenset({cfg.WHISPER}),
+    "catchup": cfg.CATCHUP,
+    "backfill": cfg.BACKFILL,
     "all": cfg.ALL_COMPONENTS - {cfg.BOOTSTRAP},
 }
 
@@ -41,6 +44,35 @@ def check_permissions(path: os.PathLike[str]) -> str | None:
     if mode & 0o077:
         return f".env permissions are {oct(mode)} — run: chmod 600 .env"
     return None
+
+
+def production_warnings(path: os.PathLike[str]) -> list[str]:
+    """Deployment mistakes worth flagging (never prints values)."""
+    from pathlib import Path
+
+    warnings: list[str] = []
+    env_file = Path(path).resolve()
+    if "public_html" in env_file.parts or "public_html" in cfg.PROJECT_ROOT.resolve().parts:
+        warnings.append("The project is inside public_html — move it outside the web root.")
+    lines = env_file.read_text(encoding="utf-8").splitlines()
+    for number, line in enumerate(lines, 1):
+        m = re.match(r"^\s*([A-Z_][A-Z0-9_]*)\s*=\s*([^\"'].*?)\s+#", line)
+        if m:
+            warnings.append(f"line {number} ({m.group(1)}): put comments on their own line — systemd's "
+                            "EnvironmentFile would treat an inline comment as part of the value.")
+    try:
+        settings = cfg.load_settings(set())
+    except cfg.ConfigError:
+        return warnings
+    if settings.env == "production":
+        if settings.initial_admin_password is not None:
+            warnings.append("INITIAL_ADMIN_PASSWORD is still in .env — remove it now that the admin exists.")
+        if settings.dashboard_show_transcripts:
+            warnings.append("DASHBOARD_SHOW_TRANSCRIPTS=true — every dashboard user can read transcripts.")
+        if not settings.dashboard_allowed_ips:
+            warnings.append("DASHBOARD_ALLOWED_IPS is empty — the dashboard is reachable from any address "
+                            "(fine if intended; consider an office/VPN allowlist).")
+    return warnings
 
 
 def generate_missing_keys(path: os.PathLike[str]) -> list[str]:
@@ -93,6 +125,8 @@ def main() -> int:
 
     warning = check_permissions(env_path)
     if warning:
+        print(f"⚠ {warning}")
+    for warning in production_warnings(env_path):
         print(f"⚠ {warning}")
 
     exit_code = 0

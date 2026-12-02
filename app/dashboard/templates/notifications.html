@@ -44,7 +44,7 @@
 <div class="overflow-auto">
 <table class="striped">
   <thead>
-    <tr><th>Level</th><th>Message</th><th class="num">Count</th><th>First seen</th><th>Last seen</th><th>State</th><th></th></tr>
+    <tr><th>Level</th><th>Message</th><th class="num hide-sm">Count</th><th class="hide-sm">First seen</th><th>Last seen</th><th>State</th><th></th></tr>
   </thead>
   <tbody>
   {% for n in page.items %}
@@ -54,8 +54,8 @@
         {{ n.message }}
         <br><small class="muted">{{ n.kind|replace('_', ' ') }}{% if n.call_id %} · <a href="{{ url_for('main.call_detail', call_id=n.call_id) }}">view call</a>{% endif %}</small>
       </td>
-      <td class="num">{{ n.count }}</td>
-      <td class="nowrap"><small>{{ n.first_seen|local_short }}</small></td>
+      <td class="num hide-sm">{{ n.count }}</td>
+      <td class="nowrap hide-sm"><small>{{ n.first_seen|local_short }}</small></td>
       <td class="nowrap"><small>{{ n.last_seen|local_short }}</small></td>
       <td>
         {% if n.resolved_at %}<span class="tag tag-ok" title="{{ n.resolved_at|local }}">Resolved</span>

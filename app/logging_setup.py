@@ -1,4 +1,9 @@
-"""Logging: daily-rotated files kept 30 days, with secrets and phone numbers redacted.
+"""Logging: one file per process name in LOG_DIR, with secrets and phone numbers redacted.
+
+On the server (Linux) files are opened with ``WatchedFileHandler`` and rotated
+daily, 30 days kept, by ``logrotate`` (``deploy/calltx.logrotate``). That is safe
+when several processes (e.g. Passenger dashboard workers) write the same file.
+On Windows (local demo) Python rotates the file itself at midnight.
 
 Redaction happens in the formatter, so it also covers exception tracebacks.
 """
@@ -6,9 +11,10 @@ Redaction happens in the formatter, so it also covers exception tracebacks.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import sys
-from logging.handlers import TimedRotatingFileHandler
+from logging.handlers import TimedRotatingFileHandler, WatchedFileHandler
 
 from app.config import Settings
 from app.phone import mask_in_text
@@ -52,6 +58,13 @@ def _secret_values(settings: Settings) -> list[str]:
     return values
 
 
+def file_handler(path: "os.PathLike[str]") -> logging.Handler:
+    """Log file handler: logrotate-friendly on Linux, self-rotating elsewhere."""
+    if os.name == "posix":
+        return WatchedFileHandler(path, encoding="utf-8", delay=True)
+    return TimedRotatingFileHandler(path, when="midnight", backupCount=30, utc=True, encoding="utf-8", delay=True)
+
+
 def configure_logging(settings: Settings, name: str, level: int = logging.INFO) -> logging.Logger:
     """Configure the root logger for process ``name`` (writes ``<LOG_DIR>/<name>.log``)."""
     formatter = RedactingFormatter(
@@ -67,16 +80,7 @@ def configure_logging(settings: Settings, name: str, level: int = logging.INFO) 
     handlers: list[logging.Handler] = []
     try:
         settings.log_dir.mkdir(parents=True, exist_ok=True)
-        handlers.append(
-            TimedRotatingFileHandler(
-                settings.log_dir / f"{name}.log",
-                when="midnight",
-                backupCount=30,
-                utc=True,
-                encoding="utf-8",
-                delay=True,
-            )
-        )
+        handlers.append(file_handler(settings.log_dir / f"{name}.log"))
     except OSError:
         pass  # fall back to stderr only; the stderr handler below still works
     handlers.append(logging.StreamHandler(sys.stderr))

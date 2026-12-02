@@ -1,0 +1,11 @@
+# Daily at 02:00 IST (= 20:30 UTC). Persistent: runs at boot if the server was off at that time.
+[Unit]
+Description=Run the calltx catch-up daily at 02:00 IST
+
+[Timer]
+OnCalendar=*-*-* 20:30:00 UTC
+Persistent=true
+Unit=calltx-catchup.service
+
+[Install]
+WantedBy=timers.target

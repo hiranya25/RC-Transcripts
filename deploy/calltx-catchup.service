@@ -1,0 +1,18 @@
+# Daily catch-up: re-check the last 7 days of calls, refresh the RingCentral/Zoho
+# user caches, delete old local files and old rows. Started by calltx-catchup.timer.
+[Unit]
+Description=calltx daily catch-up and cleanup
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=CPANEL_USER
+Group=CPANEL_USER
+WorkingDirectory=APP_DIR
+EnvironmentFile=APP_DIR/.env
+ExecStart=VENV_DIR/bin/python APP_DIR/scripts/catchup.py
+Nice=10
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=full

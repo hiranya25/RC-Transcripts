@@ -23,6 +23,7 @@ storage/*.db
 logs/*
 !logs/.gitkeep
 models/
+benchmark_results/
 
 # --- Editors / OS ---
 .vscode/

@@ -98,6 +98,11 @@ class DemoNotAllowed(Exception):
     """Raised when seeding is attempted outside ENV=demo/staging."""
 
 
+def has_demo_data(session: Session) -> bool:
+    """True if the database contains seeded demo calls (pipeline jobs refuse to run then)."""
+    return session.scalar(select(Call.id).where(Call.rc_call_id.startswith(DEMO_PREFIX)).limit(1)) is not None
+
+
 @dataclass
 class SeedResult:
     calls: int
@@ -301,7 +306,7 @@ def _call_times(rng: random.Random, now: datetime, tz: Any, n: int) -> list[date
         local = datetime(day.year, day.month, day.day, rng.randint(10, 17), rng.randint(0, 59), tzinfo=tz)
         out.append(local.astimezone(UTC))
     # make sure a few calls are very recent so "queued" and "discovered" appear
-    for minutes in (3, 6, 9, 14, 22):
+    for minutes in (3, 6, 10, 15, 24):  # → discovered, queued, downloaded ×2, transcribed
         out.append(now - timedelta(minutes=minutes, seconds=rng.randint(0, 50)))
     return sorted(out)
 
@@ -319,6 +324,8 @@ def _make_call(rng: random.Random, idx: int, start: datetime, customers: list[st
         customer = rng.choice(customers[2:])
     r = rng.random()
     duration = rng.randint(1, 4) if r < 0.05 else int(min(1800, max(8, rng.lognormvariate(4.9, 0.8))))
+    if now - start < timedelta(minutes=30):
+        duration = rng.randint(40, 90)  # newest calls are short so each pending stage is shown
     # a call only appears in the call log after it has ended
     latest_end = int((now - start).total_seconds()) - 60
     if duration > latest_end:

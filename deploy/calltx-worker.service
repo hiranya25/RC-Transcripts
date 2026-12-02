@@ -1,0 +1,31 @@
+# Transcription + Zoho sync worker (always on). Installed by deploy/install_units.sh,
+# which replaces CPANEL_USER, APP_DIR, VENV_DIR and CPU_QUOTA.
+# Secrets come ONLY from EnvironmentFile (the project .env, chmod 600) — never put
+# Environment=KEY=value lines for secrets in this file (CLAUDE.md §5.1).
+[Unit]
+Description=calltx transcription worker (Whisper -> Zoho CRM)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=CPANEL_USER
+Group=CPANEL_USER
+WorkingDirectory=APP_DIR
+EnvironmentFile=APP_DIR/.env
+ExecStart=VENV_DIR/bin/python APP_DIR/scripts/worker.py
+Restart=always
+RestartSec=10
+# Lower priority than the web server; cap CPU use (400% = 4 cores).
+Nice=10
+CPUQuota=CPU_QUOTA
+# SIGTERM: the worker stops between segments and releases its call.
+KillSignal=SIGTERM
+TimeoutStopSec=120
+# Files it creates (audio, transcripts, logs) are private to the cPanel user.
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

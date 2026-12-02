@@ -1,0 +1,7 @@
+# Server files must keep Unix line endings (a CRLF shell script or unit file breaks on Linux).
+*.sh            text eol=lf
+*.service       text eol=lf
+*.timer         text eol=lf
+deploy/*        text eol=lf
+*.py            text eol=lf
+.env.example    text eol=lf

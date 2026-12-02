@@ -1,5 +1,5 @@
 # Runtime dependencies (pinned). Install with:  pip install -r requirements.txt
-# faster-whisper is added in Phase 2.
+# Transcription packages (faster-whisper) are listed at the bottom.
 
 # --- database ---
 SQLAlchemy==2.1.9
@@ -31,3 +31,13 @@ requests==2.34.2
 
 # Time-zone database for zoneinfo on systems without one (Windows dev machines)
 tzdata==2026.6
+
+# --- transcription (worker and benchmark only; the dashboard never imports these) ---
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+av==18.1.1
+onnxruntime==1.32.0
+tokenizers==0.23.3
+huggingface_hub==2.5.0
+numpy==2.4.6
+tqdm==4.70.1

@@ -1,0 +1,18 @@
+# One RingCentral poll (find calls, apply rules, download recordings). Started by calltx-poll.timer.
+# flock: a poll that is still running makes the next one exit at once (plus a PostgreSQL advisory lock in code).
+[Unit]
+Description=calltx RingCentral poll
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=CPANEL_USER
+Group=CPANEL_USER
+WorkingDirectory=APP_DIR
+EnvironmentFile=APP_DIR/.env
+ExecStart=/usr/bin/flock -n /tmp/calltx-poll.lock VENV_DIR/bin/python APP_DIR/scripts/poll.py
+Nice=5
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=full

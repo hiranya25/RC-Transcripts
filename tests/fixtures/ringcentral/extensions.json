@@ -1,0 +1,17 @@
+{
+  "uri": "https://platform.ringcentral.com/restapi/v1.0/account/~/extension?page=1&perPage=1000",
+  "records": [
+    {"id": 1001, "extensionNumber": "101", "name": "Priya Test", "type": "User", "status": "Enabled",
+     "contact": {"firstName": "Priya", "lastName": "Test", "email": "priya@example.com"}},
+    {"id": 1002, "extensionNumber": "102", "name": "Vikram Test", "type": "User", "status": "Enabled",
+     "contact": {"firstName": "Vikram", "lastName": "Test", "email": "vikram@example.com"}},
+    {"id": 1003, "extensionNumber": "103", "name": "Kabir Test", "type": "User", "status": "Enabled",
+     "contact": {"firstName": "Kabir", "lastName": "Test", "email": "kabir@example.com"}},
+    {"id": 1000, "extensionNumber": "100", "name": "Front Desk", "type": "Department", "status": "Enabled",
+     "contact": {"email": "frontdesk@example.com"}},
+    {"id": 1009, "extensionNumber": "109", "name": "Meera Test", "type": "User", "status": "Disabled",
+     "contact": {"firstName": "Meera", "lastName": "Test", "email": "meera@example.com"}}
+  ],
+  "paging": {"page": 1, "totalPages": 1, "perPage": 1000, "totalElements": 5, "pageStart": 0, "pageEnd": 4},
+  "navigation": {"firstPage": {"uri": "https://platform.ringcentral.com/restapi/v1.0/account/~/extension?page=1&perPage=1000"}}
+}

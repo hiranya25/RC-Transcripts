@@ -32,10 +32,20 @@ HOST = "localhost"
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--pg-url", default=None, help="PostgreSQL URL to test against (its tables are wiped)")
+    parser.addoption("--run-slow", action="store_true", help="also run slow tests (downloads the Whisper 'tiny' model)")
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    config.addinivalue_line("markers", "slow: slow tests (e.g. real Whisper models)")
+    config.addinivalue_line("markers", "slow: slow tests (e.g. real Whisper models); run with --run-slow")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if config.getoption("--run-slow"):
+        return
+    skip = pytest.mark.skip(reason="slow test: run with --run-slow")
+    for item in items:
+        if "slow" in item.keywords:
+            item.add_marker(skip)
 
 
 def fake_env(db_url: str, tmp_path: Path, **overrides: str) -> dict[str, str]:

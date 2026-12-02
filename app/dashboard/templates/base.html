@@ -49,7 +49,7 @@
       {% endif %}
     </ul>
     <ul class="toolbar">
-      <li class="bell-wrap">
+      <li>
         <button type="button" class="bell" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="notif-panel"
                 title="Notifications" data-summary-url="{{ url_for('api.notifications_summary') }}"
                 data-read-all-url="{{ url_for('api.notifications_read_all') }}">
@@ -57,18 +57,10 @@
           <span class="visually-hidden">Notifications</span>
           <span class="bell-count{% if not unread_notifications %} is-zero{% endif %}" id="bell-count" aria-live="polite">{{ unread_notifications }}</span>
         </button>
-        <div class="notif-panel" id="notif-panel" hidden>
-          <div class="notif-head">
-            <strong>Notifications</strong>
-            <button type="button" class="link-btn" id="notif-read-all">Mark all read</button>
-          </div>
-          <ul class="notif-list" id="notif-list"><li class="muted notif-empty">Loading…</li></ul>
-          <div class="notif-foot"><a href="{{ url_for('main.notifications') }}">View all notifications →</a></div>
-        </div>
       </li>
       <li>
         <details class="dropdown usermenu">
-          <summary>{{ current_user.email }}</summary>
+          <summary title="{{ current_user.email }}"><span class="avatar" aria-hidden="true">{{ current_user.email[:1]|upper }}</span><span class="user-email">{{ current_user.email }}</span></summary>
           <ul dir="rtl">
             <li dir="ltr"><span class="muted">Signed in as {{ current_user.role }}</span></li>
             <li dir="ltr"><a href="{{ url_for('auth.account') }}">My account</a></li>
@@ -82,6 +74,18 @@
       </li>
     </ul>
   </nav>
+  <!-- Outside <nav> on purpose: Pico lays out every list inside a nav horizontally. -->
+  <section class="notif-panel" id="notif-panel" role="dialog" aria-label="Notifications" hidden>
+    <div class="notif-head">
+      <strong>Notifications</strong>
+      <span class="notif-head-actions">
+        <button type="button" class="link-btn" id="notif-read-all">Mark all read</button>
+        <button type="button" class="notif-close" id="notif-close" aria-label="Close notifications">×</button>
+      </span>
+    </div>
+    <ul class="notif-list" id="notif-list"><li class="muted notif-empty">Loading…</li></ul>
+    <div class="notif-foot"><a href="{{ url_for('main.notifications') }}">View all notifications →</a></div>
+  </section>
 </header>
 {% endif %}
 
