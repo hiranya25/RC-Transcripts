@@ -101,6 +101,18 @@ def unlock(user: DashboardUser) -> None:
     user.locked_until = None
 
 
+def reset_password(user: DashboardUser, password: str) -> None:
+    """Set a new password (policy enforced), clear any lockout and re-activate. Caller commits.
+
+    Used by ``scripts/create_admin.py --reset-password`` to recover a forgotten
+    or locked-out admin from the server's command line.
+    """
+    check_password_policy(password)
+    user.password_hash = hash_password(password)
+    user.active = True
+    unlock(user)
+
+
 def active_admin_count(session: Session) -> int:
     return int(
         session.scalar(

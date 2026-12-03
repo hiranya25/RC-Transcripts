@@ -524,7 +524,14 @@ bash /home/USER/calltx/deploy/install_units.sh USER /home/USER/calltx /home/USER
 - **If `TOKEN_ENCRYPTION_KEY` is lost:** blank it in `.env` and run
   `check_env.py --generate-missing-keys`; cached tokens renew automatically.
 - **Forgotten dashboard password:** another admin sets a temporary one on the
-  **Users** page (this also unlocks the account).
+  **Users** page (this also unlocks the account). If no admin can sign in, use
+  the server's terminal:
+  1. In `.env`, set `INITIAL_ADMIN_EMAIL` to the account's email and
+     `INITIAL_ADMIN_PASSWORD` to a new password of 12+ characters.
+  2. Run `$VENV/bin/python scripts/create_admin.py --reset-password`. This sets
+     the password, clears any lockout and re-activates the account. The role
+     is unchanged, and the reset is recorded in the Audit log.
+  3. Delete the `INITIAL_ADMIN_PASSWORD` line from `.env` again.
 
 ### Changing credentials
 

@@ -180,6 +180,10 @@ venv/bin/python -m flask --app app.dashboard run
 
 Open http://localhost:5000.
 
+Forgot the password? Put a new one (12+ characters) in `INITIAL_ADMIN_PASSWORD`,
+then run `venv/bin/python scripts/create_admin.py --reset-password`. It also
+unlocks the account.
+
 ## Tests
 
 ```bash
