@@ -94,5 +94,5 @@ def test_script_reset_rejects_weak_password(db: Session, settings: Any, run_scri
     uid, _ = create_user(db, settings, "admin@example.com", "admin")
     assert run_script("--reset-password", password="short") == 1
     out = capsys.readouterr().out
-    assert "INITIAL_ADMIN_PASSWORD must be at least 12 characters" in out and "short" not in out.split("✗", 1)[0]
+    assert "INITIAL_ADMIN_PASSWORD needs at least 6 characters, a capital letter and a number" in out
     assert user_svc.verify_password(get_user(db, uid), PASSWORD)

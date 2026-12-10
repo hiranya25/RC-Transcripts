@@ -95,7 +95,7 @@ RETRY_MINUTES = {1: 5, 2: 15, 3: 60, 4: 180}
 
 
 class DemoNotAllowed(Exception):
-    """Raised when seeding is attempted outside ENV=demo/staging."""
+    """Raised when seeding is attempted outside ENV=demo."""
 
 
 def has_demo_data(session: Session) -> bool:
@@ -140,8 +140,8 @@ def seed(
     write_transcripts: bool = True,
 ) -> SeedResult:
     """Fill the database with fake demo data. Caller commits."""
-    if settings.env not in ("demo", "staging"):
-        raise DemoNotAllowed("Demo data can only be seeded when ENV=demo or ENV=staging.")
+    if not settings.is_demo:
+        raise DemoNotAllowed("Demo data can only be seeded when ENV=demo (on your own computer).")
     rng = random.Random(rng_seed)
     now = (now or utcnow()).replace(microsecond=0)
     tz = settings.tz

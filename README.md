@@ -150,8 +150,8 @@ API tokens, plus password hashes.
 | `ENV` | Meaning |
 |---|---|
 | `production` | Everything live; PostgreSQL required; demo data refused; auto sign-in impossible |
-| `staging` | Full pipeline, but Zoho writes are only logged |
-| `demo` | Dashboard on seeded fake data; SQLite allowed; `DEV_AUTO_LOGIN` possible (local only) |
+| `staging` | Full pipeline on real calls, but Zoho writes are only logged; demo data refused |
+| `demo` | Your own computer only: dashboard on seeded fake data; SQLite allowed; `DEV_AUTO_LOGIN` possible |
 
 ---
 
@@ -174,13 +174,13 @@ your own computer (demo only). Then:
 venv/bin/python scripts/check_env.py --generate-missing-keys
 venv/bin/python -m alembic upgrade head
 venv/bin/python scripts/create_admin.py
-venv/bin/python scripts/seed_demo.py            # ~300 fake calls; --reset to refresh
+venv/bin/python scripts/seed_demo.py            # ~300 fake calls; --reset to refresh, --clear to remove
 venv/bin/python -m flask --app app.dashboard run
 ```
 
 Open http://localhost:5000.
 
-Forgot the password? Put a new one (12+ characters) in `INITIAL_ADMIN_PASSWORD`,
+Forgot the password? Put a new one (6+ characters with a capital letter, a small letter and a number) in `INITIAL_ADMIN_PASSWORD`,
 then run `venv/bin/python scripts/create_admin.py --reset-password`. It also
 unlocks the account.
 

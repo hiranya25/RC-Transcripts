@@ -41,7 +41,7 @@ def main() -> int:
     with session_factory() as session:
         demo = has_demo_data(session)
     if demo:
-        print("✗ This database contains demo data. Run `scripts/seed_demo.py --reset` (removes it) or point "
+        print("✗ This database contains demo data. Run `scripts/seed_demo.py --clear` (removes it) or point "
               "DATABASE_URL at a fresh database before polling real calls.")
         return 1
 

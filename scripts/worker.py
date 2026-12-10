@@ -39,7 +39,7 @@ def main() -> int:
     session_factory = make_sessionmaker(engine)
     with session_factory() as session:
         if has_demo_data(session):
-            print("✗ This database contains demo data. Run `scripts/seed_demo.py --reset` (removes it) or point "
+            print("✗ This database contains demo data. Run `scripts/seed_demo.py --clear` (removes it) or point "
                   "DATABASE_URL at a fresh database before running the worker.")
             return 1
 

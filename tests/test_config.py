@@ -157,5 +157,5 @@ def test_unknown_component() -> None:
 
 def test_bootstrap_password_policy(base_env: dict[str, str]) -> None:
     env = dict(base_env, INITIAL_ADMIN_EMAIL="a@example.com", INITIAL_ADMIN_PASSWORD="short")
-    with pytest.raises(ConfigError, match="INITIAL_ADMIN_PASSWORD must be at least 12"):
+    with pytest.raises(ConfigError, match="INITIAL_ADMIN_PASSWORD needs at least 6 characters, a capital letter and a number"):
         load_settings(cfg.CREATE_ADMIN, environ=env)

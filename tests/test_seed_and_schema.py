@@ -20,11 +20,12 @@ from app.demo import DemoNotAllowed, reset, seed
 from tests.conftest import create_user, fake_env
 
 
-def test_seed_refuses_in_production(db: Session, settings: Any) -> None:
+@pytest.mark.parametrize("env", ["production", "staging"])
+def test_seed_refuses_outside_demo(env: str, db: Session, settings: Any) -> None:
     from dataclasses import replace
 
     with pytest.raises(DemoNotAllowed):
-        seed(db, replace(settings, env="production"))
+        seed(db, replace(settings, env=env))
 
 
 def test_seed_content(db: Session, settings: Any) -> None:

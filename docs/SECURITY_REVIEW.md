@@ -59,7 +59,9 @@ item, see the end.
 1. **No second factor (accepted on 2026-12-03).** A stolen or guessed admin
    password is enough to change rules and users, retry calls and read call
    data. What still protects the accounts:
-   - Argon2 hashes and 12+ character passwords
+   - Argon2 hashes and passwords of 6+ characters with a capital letter, a
+     small letter and a number (the minimum was lowered from 12 to 6 on
+     2026-12-03; longer passwords are still accepted and much harder to guess)
    - a 15-minute lockout after 5 failures
    - HTTPS-only cookies and the idle timeout
    - the optional IP allowlist

@@ -328,8 +328,12 @@ def load_settings(
 
     if BOOTSTRAP in comps:
         pw = secrets_["initial_admin_password"]
-        if pw is not None and len(pw.reveal()) < 12:
-            errors.append("INITIAL_ADMIN_PASSWORD must be at least 12 characters")
+        if pw is not None:
+            from app.password_policy import error_message
+
+            message = error_message(pw.reveal(), subject="INITIAL_ADMIN_PASSWORD")
+            if message:
+                errors.append(message.rstrip("."))
 
     unmatched = text("ZOHO_UNMATCHED_MODE", "unlinked").lower()
     if unmatched not in UNMATCHED_MODES:

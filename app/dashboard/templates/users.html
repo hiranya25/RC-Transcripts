@@ -11,8 +11,8 @@
     <label>Email
       <input type="email" name="email" required autocomplete="off">
     </label>
-    <label>Temporary password <small class="muted">(min. 12 characters)</small>
-      <input type="password" name="password" required minlength="12" autocomplete="new-password">
+    <label>Temporary password <small class="muted">({{ password_rule }})</small>
+      <input type="password" name="password" required pattern="{{ password_pattern }}" title="{{ password_rule }}" autocomplete="new-password">
     </label>
     <label>Role
       <select name="role">
@@ -67,7 +67,7 @@
             <summary class="small-link">Set password</summary>
             <form method="post" action="{{ url_for('main.users_password', user_id=u.id) }}" class="inline-apply">
               {{ m.csrf() }}
-              <input type="password" name="password" minlength="12" required placeholder="new temporary password" autocomplete="new-password" aria-label="New password for {{ u.email }}">
+              <input type="password" name="password" pattern="{{ password_pattern }}" title="{{ password_rule }}" required placeholder="new temporary password" autocomplete="new-password" aria-label="New password for {{ u.email }}">
               <button type="submit" class="small">Save</button>
             </form>
           </details>

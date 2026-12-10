@@ -34,7 +34,8 @@ def main() -> int:
     factory = make_sessionmaker(engine)
     with factory() as session:
         if has_demo_data(session):
-            print("✗ This database contains demo data; refusing to run against it.")
+            print("✗ This database contains demo data; refusing to run against it. "
+                  "Run `scripts/seed_demo.py --clear` to remove it.")
             return 1
     result = run_catchup(engine, factory, settings, RingCentralClient(settings, factory), ZohoClient(settings, factory))
     if result.locked_out:

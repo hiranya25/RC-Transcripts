@@ -25,7 +25,7 @@ from app.config import DASHBOARD, Settings, load_settings
 from app.db import Base, DashboardUser, make_engine, make_sessionmaker
 
 #: Fake password used for test users (random per run, never a real credential).
-PASSWORD = "Pw-" + secrets.token_urlsafe(18)
+PASSWORD = "Pw1-" + secrets.token_urlsafe(18)  # meets the rule: capital, small letter, number
 HOST = "localhost"
 
 
@@ -49,7 +49,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 def fake_env(db_url: str, tmp_path: Path, **overrides: str) -> dict[str, str]:
     env = {
-        "ENV": "demo" if db_url.startswith("sqlite") else "staging",
+        "ENV": "demo",  # demo data can only be seeded in demo; tests that need staging/production override it
         "SECRET_KEY": secrets.token_urlsafe(48),
         "TOKEN_ENCRYPTION_KEY": Fernet.generate_key().decode(),
         "DATABASE_URL": db_url,

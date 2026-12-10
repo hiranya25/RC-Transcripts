@@ -103,15 +103,65 @@ def test_file_handler_is_logrotate_friendly_on_linux(tmp_path: Path) -> None:
     handler.close()
 
 
-def test_production_dashboard_refuses_demo_data(tmp_path: Path, engine: Any, db: Session) -> None:
+@pytest.mark.parametrize("env", ["production", "staging"])
+def test_real_dashboard_refuses_demo_data(env: str, tmp_path: Path, engine: Any, db: Session) -> None:
     from app.dashboard import DemoDataInProduction, create_app
 
-    prod = load_settings(DASHBOARD, environ=fake_env("postgresql+psycopg://u:p@localhost/x", tmp_path, ENV="production"))
-    create_app(prod, engine=engine)  # empty database: fine
+    real = load_settings(DASHBOARD, environ=fake_env("postgresql+psycopg://u:p@localhost/x", tmp_path, ENV=env))
+    create_app(real, engine=engine)  # empty database: fine
+    db.add(Call(rc_call_id="real-call-1", status="synced"))
+    db.commit()
+    create_app(real, engine=engine)  # real calls: fine
     db.add(Call(rc_call_id="demo-00001abc", status="synced"))
     db.commit()
-    with pytest.raises(DemoDataInProduction):
-        create_app(prod, engine=engine)
+    with pytest.raises(DemoDataInProduction, match="seed_demo.py --clear"):
+        create_app(real, engine=engine)
+
+
+@pytest.fixture
+def seed_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, db_url: str, engine: Any) -> Any:
+    """Run seed_demo.main() against a temporary .env pointing at the test database."""
+    monkeypatch.syspath_prepend(str(PROJECT_ROOT / "scripts"))
+    module = importlib.import_module("seed_demo")
+
+    def run(*argv: str, env: str = "demo") -> int:
+        values = fake_env(db_url, tmp_path, ENV=env)
+        if env != "demo" and db_url.startswith("sqlite"):
+            pytest.skip("staging/production need PostgreSQL (--pg-url)")
+        env_file = tmp_path / "seed.env"
+        env_file.write_text("\n".join(f"{k}={v}" for k, v in values.items()))
+        for key in values:
+            monkeypatch.delenv(key, raising=False)
+        monkeypatch.setenv("CALLTX_ENV_FILE", str(env_file))
+        return module.main(list(argv))
+
+    return run
+
+
+def test_seed_script_only_seeds_in_demo(seed_script: Any, db: Session, capsys: Any) -> None:
+    from sqlalchemy import func, select
+
+    assert seed_script("--calls", "20") == 0
+    assert db.scalar(select(func.count()).select_from(Call)) >= 20
+    assert seed_script("--clear") == 0
+    assert "Demo data removed" in capsys.readouterr().out
+    assert db.scalar(select(func.count()).select_from(Call)) == 0
+
+
+@pytest.mark.parametrize("env", ["production", "staging"])
+def test_seed_script_refuses_real_envs_and_clear_spares_real_calls(
+    env: str, seed_script: Any, db: Session, capsys: Any
+) -> None:
+    from sqlalchemy import func, select
+
+    db.add(Call(rc_call_id="real-call-1", status="synced"))
+    db.commit()
+    assert seed_script(env=env) == 2
+    assert seed_script("--reset", env=env) == 2
+    assert seed_script("--clear", env=env) == 0  # no demo data: nothing deleted
+    assert "Nothing to clear" in capsys.readouterr().out
+    db.expire_all()
+    assert db.scalar(select(func.count()).select_from(Call)) == 1
 
 
 def test_demo_auto_login_impossible_in_production(tmp_path: Path) -> None:

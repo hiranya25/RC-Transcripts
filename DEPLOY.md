@@ -235,7 +235,7 @@ steps 11–13.
 | `ENV` | `staging` for now (step 15 switches to `production`) |
 | `DATABASE_URL` | from step 5.2 |
 | `INITIAL_ADMIN_EMAIL` | the first dashboard admin's email |
-| `INITIAL_ADMIN_PASSWORD` | 12+ characters (removed again in step 10) |
+| `INITIAL_ADMIN_PASSWORD` | 6+ characters with a capital letter, a small letter and a number (removed again in step 10) |
 | `DASHBOARD_ALLOWED_IPS` | optional: office/VPN IPs or ranges allowed to open the dashboard |
 | `ZOHO_ACCOUNTS_URL`, `ZOHO_API_BASE` | your Zoho data centre (`.in`, `.com`, `.eu` …) |
 
@@ -365,7 +365,7 @@ Hinglish read best.
 4. **Rules:** add the people and customer numbers whose calls should be
    transcribed.
 5. **Users:** add the other dashboard users, each with an email and a
-   temporary password (12+ characters) that you hand over in person. Viewers
+   temporary password (6+ characters with a capital letter, a small letter and a number) that you hand over in person. Viewers
    can see but not change anything. Users change their password under **My
    account**.
 
@@ -527,7 +527,7 @@ bash /home/USER/calltx/deploy/install_units.sh USER /home/USER/calltx /home/USER
   **Users** page (this also unlocks the account). If no admin can sign in, use
   the server's terminal:
   1. In `.env`, set `INITIAL_ADMIN_EMAIL` to the account's email and
-     `INITIAL_ADMIN_PASSWORD` to a new password of 12+ characters.
+     `INITIAL_ADMIN_PASSWORD` to a new password (6+ characters with a capital letter, a small letter and a number).
   2. Run `$VENV/bin/python scripts/create_admin.py --reset-password`. This sets
      the password, clears any lockout and re-activates the account. The role
      is unchanged, and the reset is recorded in the Audit log.
@@ -549,7 +549,7 @@ The poll and catch-up pick up the change on their next run. Changing
 |---|---|
 | Dashboard shows a cPanel/Passenger error page | 🖥 Setup Python App → the app's log (or `~/calltx/logs/dashboard.log`): usually a `.env` problem (`check_env.py --db`), the database URL, or `passenger_wsgi.py` replaced by cPanel (`git checkout -- passenger_wsgi.py`) |
 | *Invalid configuration — missing required setting(s): …* | Fill in the named key in `.env`; `check_env.py` lists every missing key |
-| *database contains demo data* | Production never runs on demo data; point `DATABASE_URL` at the real database |
+| *database contains demo data* | Staging and production never run on demo data. Point `DATABASE_URL` at the real database, or run `scripts/seed_demo.py --clear` (only ever deletes a database that contains demo data) |
 | 🔔 *RingCentral sign-in failed* | `RC_*` values; the JWT user must be an admin; app scopes (step 11) |
 | 🔔 *Zoho token refresh failed* / scope message | `ZOHO_*` values and data centre URLs; regenerate the refresh token with the scopes in step 12 |
 | 🔔 *No successful RingCentral poll …* | 🛠 `systemctl status calltx-poll.timer calltx-poll.service`; `logs/poll.log` |

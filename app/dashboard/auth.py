@@ -1,7 +1,7 @@
 """Login (email + password), logout and the user's own account page.
 
 Users are created by an admin on the Users page; they sign in with that email
-and password. Protection: Argon2 hashes, 12+ character passwords, a 15-minute
+and password. Protection: Argon2 hashes, the password rule in app/password_policy.py, a 15-minute
 lockout after 5 failed attempts, idle timeout, CSRF, HTTPS-only cookies and the
 optional IP allowlist (DASHBOARD_ALLOWED_IPS). There is no second factor.
 """

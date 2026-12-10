@@ -9,12 +9,13 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import password_policy
 from app.db import ROLES, DashboardUser
 from app.timeutil import utcnow
 
 MAX_FAILED_LOGINS = 5
 LOCKOUT = timedelta(minutes=15)
-MIN_PASSWORD_LENGTH = 12
+MIN_PASSWORD_LENGTH = password_policy.MIN_LENGTH
 
 _hasher = PasswordHasher()
 # Verified against when the email is unknown, so timing does not reveal which emails exist.
@@ -30,9 +31,10 @@ def normalize_email(email: str) -> str:
 
 
 def check_password_policy(password: str) -> None:
-    """Raise :class:`PasswordPolicyError` if ``password`` is too weak."""
-    if len(password or "") < MIN_PASSWORD_LENGTH:
-        raise PasswordPolicyError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
+    """Raise :class:`PasswordPolicyError` unless ``password`` meets the rule in :mod:`app.password_policy`."""
+    message = password_policy.error_message(password)
+    if message:
+        raise PasswordPolicyError(message)
 
 
 def hash_password(password: str) -> str:

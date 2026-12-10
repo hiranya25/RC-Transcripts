@@ -480,6 +480,7 @@ Every admin action writes to `audit_log`.
 
 - HTTPS only; secure, HttpOnly, SameSite=Lax cookies; idle timeout `SESSION_IDLE_MINUTES`.
 - Argon2 password hashing; lock account for 15 min after 5 failed logins.
+- **Password rule** (decision 2026-12-03): at least 6 characters, with a capital letter, a small letter and a number. Enforced wherever a password is set (Users page, Account page, `create_admin.py`, `INITIAL_ADMIN_PASSWORD`); defined once in `app/password_policy.py`.
 - **No second factor:** users sign in with the email and password an admin set for them (decision 2026-12-03, replacing the earlier TOTP requirement for admins). Lockout, idle timeout, HTTPS and the optional IP allowlist still apply; `DASHBOARD_ALLOWED_IPS` is strongly recommended.
 - CSRF on all POST forms and JSON POSTs.
 - Optional IP allowlist (`DASHBOARD_ALLOWED_IPS`).
@@ -541,7 +542,7 @@ Every phase starts by checking that `.env.example` lists every setting that phas
 **Phase 1 — Project skeleton + database + dashboard (frontend) on demo data**
 - Project structure, `.gitignore` (including `.env` and `.env.*` except `.env.example`), `requirements.txt`, `app/config.py` with per-component validation, logging, `.env.example`, `scripts/check_env.py`.
 - All database models and the first Alembic migration (§6) — the dashboard needs the real schema from day one.
-- `scripts/seed_demo.py`: fills the database with realistic **fake** data: ~300 calls across all statuses (synced, failed with different steps and attempt counts, not selected, skipped, expired), 8–10 fake RingCentral extensions, a few selection rules, ~15 notifications at all levels (some read, some resolved), runs, and audit entries. Fake names and numbers only (e.g. `+91 90000 0XXXX`). Refuses to run unless `ENV=demo` or `ENV=staging`.
+- `scripts/seed_demo.py`: fills the database with realistic **fake** data: ~300 calls across all statuses (synced, failed with different steps and attempt counts, not selected, skipped, expired), 8–10 fake RingCentral extensions, a few selection rules, ~15 notifications at all levels (some read, some resolved), runs, and audit entries. Fake names and numbers only (e.g. `+91 90000 0XXXX`). Refuses to run unless `ENV=demo` (demo data is local only; staging and production dashboards and jobs refuse a database containing it). `--clear` removes demo data, and only acts on a database that contains it.
 - `scripts/create_admin.py`: creates the first admin from `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` in `.env`, then tells me to remove the password line. `--reset-password` sets that existing user's password to `INITIAL_ADMIN_PASSWORD`, unlocks and re-activates it (role unchanged, audited); for a forgotten or locked-out admin.
 - The full dashboard from §12: login, lockout, layout and top bar, **notifications bell + panel** (polling every 30 s), Overview, Calls list with filters and search, Call detail, Transcribe/Retry actions, Selection rules page, Notifications history, Health (showing demo values), Users, audit log.
 - Admin actions (manual pick, retry, rule changes, mark read) **really update the database** — they just do nothing further until the backend exists.

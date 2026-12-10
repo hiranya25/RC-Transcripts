@@ -17,7 +17,7 @@ from flask_wtf.csrf import CSRFError
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
-from app import __version__
+from app import __version__, password_policy
 from app.config import DASHBOARD, Settings, load_settings
 from app.db import make_engine, make_sessionmaker
 from app.dashboard.extensions import csrf, login_manager
@@ -69,8 +69,8 @@ def create_app(settings: Settings | None = None, *, engine: Engine | None = None
     )
     app.extensions["calltx_settings"] = settings
     app.extensions["calltx_sessionmaker"] = make_sessionmaker(engine or make_engine(settings))
-    if settings.is_production:
-        _refuse_demo_data(app)
+    if not settings.is_demo:
+        _refuse_demo_data(app)  # staging and production show real calls only
 
     csrf.init_app(app)
     login_manager.init_app(app)
@@ -88,12 +88,13 @@ def create_app(settings: Settings | None = None, *, engine: Engine | None = None
 
 
 class DemoDataInProduction(RuntimeError):
-    """The production dashboard must never show seeded demo data."""
+    """The staging/production dashboard must never show seeded demo data."""
 
 
 def _refuse_demo_data(app: Flask) -> None:
     from app.demo import has_demo_data
 
+    settings = app.extensions["calltx_settings"]
     with app.extensions["calltx_sessionmaker"]() as session:
         try:
             demo = has_demo_data(session)
@@ -101,8 +102,8 @@ def _refuse_demo_data(app: Flask) -> None:
             return
     if demo:
         raise DemoDataInProduction(
-            "ENV=production but the database contains demo data. Run `scripts/seed_demo.py --reset` with "
-            "ENV=demo against this database, or point DATABASE_URL at the real database."
+            f"ENV={settings.env} but the database contains demo data. Run `scripts/seed_demo.py --clear` "
+            "to remove it, or point DATABASE_URL at the real database."
         )
 
 
@@ -213,6 +214,8 @@ def _register_hooks(app: Flask, settings: Settings) -> None:
             "app_version": __version__,
             "unread_notifications": unread,
             "env_name": settings.env,
+            "password_rule": password_policy.DESCRIPTION,
+            "password_pattern": password_policy.HTML_PATTERN,
         }
 
 
